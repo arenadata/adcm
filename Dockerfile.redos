@@ -121,6 +121,8 @@ RUN microdnf update -y && \
         shadow-utils \
         sshpass \
         wget \
+        procps-ng \
+        psmisc \
         which && \
     microdnf clean all && \
     rm -rf /var/cache/dnf
