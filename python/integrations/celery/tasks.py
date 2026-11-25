@@ -22,6 +22,7 @@ from core.action import ExecutionStatus
 from core.action.job import JobRepoI, JobUpdateDTO
 from core.action.types import ExecutionStyle, JobHierarchyLevel, JobSpecV1, RichJob
 from core.legacy.job.runners import RunnerEnvironment
+from core.result import Fail, Success
 from core.spec.keys import level_keys_to_full_key
 from core.spec.types import FullSpecKey, LevelSpecKey
 from core.types import JobID, TaskID
@@ -47,11 +48,17 @@ def run_scheduled_task(
     task_id: TaskID,
     environment: dishka.FromDishka[RunnerEnvironment],
     set_task_to_running: dishka.FromDishka[SetTaskToRunning],
+    finalize_task: dishka.FromDishka[FinalizeTask],
     **_,
 ) -> None:
     result = set_task_to_running.do(task_id, environment=environment)
-    plan = prepare_execution_plan(task_id=task_id, plan=result.plan, jobs=result.jobs)
-    return self.replace(plan)
+    match result:
+        case Success(desc):
+            plan = prepare_execution_plan(task_id=task_id, plan=desc.plan, jobs=desc.jobs)
+            return self.replace(plan)
+        case Fail("terminating"):
+            # It can happen if tasks stayed in QUEUED, then was terminated => no need in running other tasks
+            finalize_task.do(task_id, environment=environment)
 
 
 @shared_task(bind=True, name=RUN_JOB_TASK_NAME)

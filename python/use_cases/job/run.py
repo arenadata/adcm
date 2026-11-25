@@ -37,7 +37,7 @@ from core.action import (
     TaskOwner,
     is_operation_step_task,
 )
-from core.action.job import JobRepoI, JobShortFilter, JobUpdateDTO, TaskUpdateDTO
+from core.action.job import JobRepoI, JobShortFilter, JobUpdateDTO, TaskShortFilter, TaskUpdateDTO
 from core.action.job.operations import (
     TaskCompletionStatus,
     calculate_owner_state_changes,
@@ -103,10 +103,16 @@ class SetTaskToRunning:
     repo: JobRepoI
     notifier: EventNotifier
 
-    def do(self, task_id: TaskID, environment: RunnerEnvironment) -> TaskDescription:
+    def do(
+        self, task_id: TaskID, environment: RunnerEnvironment
+    ) -> Success[TaskDescription] | Fail[Literal["terminating"]]:
         status = ExecutionStatus.RUNNING
 
         with atomic():
+            task = next(iter(self.repo.find_tasks_short(TaskShortFilter(ids=[task_id]))))
+            if task.status == ExecutionStatus.TERMINATING:
+                return Fail("terminating")
+
             plan = self.repo.get_execution_plan(task_id=task_id)
             task_jobs = self.repo.find_jobs_short(JobShortFilter(task_ids=[task_id]))
             jobs_by_key = to_rich_jobs(spec=plan, jobs=task_jobs)
@@ -116,7 +122,7 @@ class SetTaskToRunning:
 
         self.notifier.send_task_status_update_event(task_id=task_id, status=status.value)
 
-        return TaskDescription(plan=plan, jobs=jobs_by_key)
+        return Success(TaskDescription(plan=plan, jobs=jobs_by_key))
 
 
 @dataclass(slots=True)
