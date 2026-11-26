@@ -3,6 +3,8 @@ import { useEffect } from 'react';
 import { useDispatch } from '@hooks';
 import { setBreadcrumbs } from '@store/adcm/breadcrumbs/breadcrumbsSlice';
 import ConfigurationHeader from '@commonComponents/configuration/ConfigurationHeader/ConfigurationHeader';
+import ConfigurationLayout from '@commonComponents/configuration/ConfigurationLayout/ConfigurationLayout';
+import { RequestState } from '@models/loadState';
 import ConfigurationFormContextProvider from '@commonComponents/configuration/ConfigurationFormContext/ConfigurationFormContextProvider';
 import ConfigurationSubHeader from '@commonComponents/configuration/ConfigurationSubHeader/ConfigurationSubHeader';
 import ConfigurationMain from '@commonComponents/configuration/ConfigurationMain/ConfigurationMain';
@@ -51,14 +53,18 @@ const HostProviderPrimaryConfiguration: React.FC = () => {
       {hasNoConfiguration ? (
         <ConfigurationEmptyState />
       ) : (
-        <>
-          <ConfigurationHeader
-            configVersions={configVersions}
-            selectedConfigId={selectedConfigId}
-            setSelectedConfigId={setSelectedConfigId}
-            draftConfiguration={draftConfiguration}
-            compareOptions={compareOptions}
-          />
+        <ConfigurationLayout
+          isContentLoading={accessConfigCheckStatus === RequestState.Pending}
+          versions={
+            <ConfigurationHeader
+              configVersions={configVersions}
+              selectedConfigId={selectedConfigId}
+              setSelectedConfigId={setSelectedConfigId}
+              draftConfiguration={draftConfiguration}
+              compareOptions={compareOptions}
+            />
+          }
+        >
           <PermissionsChecker requestState={accessConfigCheckStatus}>
             <ConfigurationFormContextProvider>
               <ConfigurationSubHeader
@@ -76,7 +82,7 @@ const HostProviderPrimaryConfiguration: React.FC = () => {
               </ConfigurationMinimap>
             </ConfigurationFormContextProvider>
           </PermissionsChecker>
-        </>
+        </ConfigurationLayout>
       )}
     </PermissionsChecker>
   );

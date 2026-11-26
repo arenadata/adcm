@@ -8,6 +8,8 @@ export type ConfigurationFormContextOptions = {
   isValid: boolean;
   onChangeIsValid: (isValid: boolean) => void;
   handleChangeExpandedAll: () => void;
+  toolbarHeight: number;
+  onChangeToolbarHeight: (height: number) => void;
 };
 
 export const ConfigurationFormContextContext = React.createContext<ConfigurationFormContextOptions>(

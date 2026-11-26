@@ -6,6 +6,7 @@ import ConfigurationMain from '@commonComponents/configuration/ConfigurationMain
 import ConfigurationFormContextProvider from '@commonComponents/configuration/ConfigurationFormContext/ConfigurationFormContextProvider';
 import ConfigurationSubHeader from '@commonComponents/configuration/ConfigurationSubHeader/ConfigurationSubHeader';
 import ConfigurationHeader from '@commonComponents/configuration/ConfigurationHeader/ConfigurationHeader';
+import ConfigurationLayout from '@commonComponents/configuration/ConfigurationLayout/ConfigurationLayout';
 import { canSaveConfiguration } from '@commonComponents/configuration/canSaveConfiguration';
 import { useClusterConfigGroupConfiguration } from './useClusterConfigGroupConfiguration';
 import { useClusterConfigGroupConfigurationsCompare } from './useClusterConfigGroupConfigurationsCompare';
@@ -44,15 +45,17 @@ const ClusterConfigGroupConfiguration: React.FC = () => {
   }, [cluster, clusterConfigGroup, dispatch]);
 
   return (
-    <div>
-      <ConfigurationHeader
-        configVersions={configVersions}
-        selectedConfigId={selectedConfigId}
-        setSelectedConfigId={setSelectedConfigId}
-        draftConfiguration={draftConfiguration}
-        compareOptions={compareOptions}
-      />
-
+    <ConfigurationLayout
+      versions={
+        <ConfigurationHeader
+          configVersions={configVersions}
+          selectedConfigId={selectedConfigId}
+          setSelectedConfigId={setSelectedConfigId}
+          draftConfiguration={draftConfiguration}
+          compareOptions={compareOptions}
+        />
+      }
+    >
       <ConfigurationFormContextProvider>
         <ConfigurationSubHeader
           onSave={onSave}
@@ -68,7 +71,7 @@ const ClusterConfigGroupConfiguration: React.FC = () => {
           />
         </ConfigurationMinimap>
       </ConfigurationFormContextProvider>
-    </div>
+    </ConfigurationLayout>
   );
 };
 

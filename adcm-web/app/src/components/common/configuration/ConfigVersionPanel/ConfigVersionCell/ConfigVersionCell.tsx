@@ -1,4 +1,5 @@
 import type React from 'react';
+import { useEffect, useRef } from 'react';
 import { Button, Icon, Tooltip } from '@uikit';
 import s from './ConfigVersionCell.module.scss';
 import ActionMenu from '@uikit/ActionMenu/ActionMenu';
@@ -13,6 +14,7 @@ interface ConfigVersionCellProps {
   onSelectAction: (props: SelectVersionAction) => void;
   isSelected: boolean;
   isConfigurationUpdated?: boolean;
+  scrollContainerRef: React.RefObject<HTMLDivElement>;
 }
 
 const prepareDate = (value: string) => {
@@ -25,7 +27,26 @@ const ConfigVersionCell: React.FC<ConfigVersionCellProps> = ({
   onSelectConfigVersion,
   isSelected = false,
   isConfigurationUpdated = false,
+  scrollContainerRef,
 }) => {
+  const cellRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const cell = cellRef.current;
+    const container = scrollContainerRef.current;
+    if (!isSelected || !cell || !container) return;
+
+    // scrollIntoView would scroll the whole page too
+    const cellRect = cell.getBoundingClientRect();
+    const containerRect = container.getBoundingClientRect();
+
+    if (cellRect.top < containerRect.top) {
+      container.scrollTop -= containerRect.top - cellRect.top;
+    } else if (cellRect.bottom > containerRect.bottom) {
+      container.scrollTop += cellRect.bottom - containerRect.bottom;
+    }
+  }, [isSelected, scrollContainerRef]);
+
   const actionsOptions = [
     {
       value: ConfigVersionAction.Compare,
@@ -44,6 +65,7 @@ const ConfigVersionCell: React.FC<ConfigVersionCellProps> = ({
 
   return (
     <div
+      ref={cellRef}
       className={cn(s.configVersionCell, {
         [s.configVersionCell_selected]: isSelected,
         [s.configVersionCell_updated]: isConfigurationUpdated,
