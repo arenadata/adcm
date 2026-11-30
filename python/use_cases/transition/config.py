@@ -18,6 +18,7 @@ from cm.errors import AdcmEx
 from cm.legacy.services.concern import delete_issue
 from cm.legacy.services.job.run import update_related_configs
 from cm.models import ADCM, ADCMEntity, ConcernCause, ConfigHostGroup, ConfigLog, MainObject
+from cm.transition.concern import ConcernScenariosImpl
 from cm.transition.status import StatusScenarios
 from core.cluster import ClusterService
 from core.config.constants import SYSTEM_CONFIG_CREATOR
@@ -51,6 +52,7 @@ class UpdateConfigurationOfObject:
     rbac_scenarios: RBACScenarios
     status_scenarios: StatusScenarios
     cluster_service: ClusterService
+    concern_scenarios: ConcernScenariosImpl
 
     def do(
         self,
@@ -60,8 +62,6 @@ class UpdateConfigurationOfObject:
         convert: InputConfigConverter[T],
         config_extra_info: core.config.ConfigurationExtraInfo,
     ) -> ConfigID:
-        from cm.legacy.api import raise_outdated_config_flag_if_required
-
         concern_id, related_objects = None, {}
 
         owner_descriptor = converters.orm_object_to_core_descriptor(owner)
@@ -84,11 +84,9 @@ class UpdateConfigurationOfObject:
             # related configs should be updated
 
             delete_issue(owner=owner_descriptor, cause=ConcernCause.CONFIG)
-            # flag on ADCM can't be raised
-            if not isinstance(owner, ADCM) and result.has_changed:
-                concern_id, related_objects = raise_outdated_config_flag_if_required(
-                    object_=owner, cluster_service=self.cluster_service
-                )
+            concern_id, related_objects = self.concern_scenarios.raise_outdated_config_flag_if_required(
+                object_=owner, changes=result.changes, cluster_service=self.cluster_service
+            )
             self.rbac_scenarios.apply_policy_for_new_config(
                 config_object=owner, config_log=_get_config_log(id_=main_config_log_id)
             )
@@ -108,6 +106,7 @@ class UpdateConfigurationOfHostGroup:
     rbac_scenarios: RBACScenarios
     status_scenarios: StatusScenarios
     cluster_service: ClusterService
+    concern_scenarios: ConcernScenariosImpl
 
     def do(
         self,
@@ -118,7 +117,6 @@ class UpdateConfigurationOfHostGroup:
         config_extra_info: core.config.ConfigurationExtraInfo,
         group: ConfigHostGroup,
     ) -> ConfigID:
-        from cm.legacy.api import raise_outdated_config_flag_if_required
 
         concern_id, related_objects = None, {}
 
@@ -150,11 +148,9 @@ class UpdateConfigurationOfHostGroup:
             )
 
             delete_issue(owner=owner_descriptor, cause=ConcernCause.CONFIG)
-            # flag on ADCM can't be raised
-            if not isinstance(owner, ADCM) and result.has_changed:
-                concern_id, related_objects = raise_outdated_config_flag_if_required(
-                    object_=owner, cluster_service=self.cluster_service
-                )
+            concern_id, related_objects = self.concern_scenarios.raise_outdated_config_flag_if_required(
+                object_=owner, changes=result.changes, cluster_service=self.cluster_service
+            )
             self.rbac_scenarios.apply_policy_for_new_config(config_object=owner, config_log=_get_config_log(config_id))
 
             # see why it's in here in main config save

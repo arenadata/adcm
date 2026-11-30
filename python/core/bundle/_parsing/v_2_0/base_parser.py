@@ -79,6 +79,7 @@ def _propagate_attributes(definitions: dict[BundleDefinitionKey, dict]) -> None:
 
     for key, definition in ordered_definitions:
         with localize_error(repr_from_key(key)):
+            # Note that flag autogen is just dict with bool flags in here, but in result Definition it'll be complex.
             propagate_from_parent_to_child = ("venv", "flag_autogeneration")
             parent = None
 

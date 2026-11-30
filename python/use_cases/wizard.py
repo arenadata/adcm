@@ -36,13 +36,14 @@ from cm.legacy.services.action_process.schema_validation import (
 from cm.legacy.services.action_process.types import ProcessContext, ProcessStepState, ProcessTarget
 from cm.legacy.services.bundle import retrieve_bundle_restrictions
 from cm.legacy.services.cluster import retrieve_cluster_topology
-from cm.legacy.services.concern.flags import BuiltInFlag, lower_flag, raise_flag_for_process, update_hierarchy_for_flag
+from cm.legacy.services.concern.flags import lower_flag, raise_flag_for_process, update_hierarchy_for_flag
 from cm.legacy.services.job.action import check_no_blocking_concerns
 from cm.models import Cluster, TaskLog
 from cm.transition.status import StatusScenarios
 from core.action import CallingProcess
 from core.action.job import JobService, LaunchOptions
 from core.cluster import ClusterService
+from core.concern.types import BuiltInFlag
 from core.dynamic_bundle.render import BundleRenderer
 from core.legacy.cluster.operations import create_topology_with_new_mapping, find_hosts_difference
 from core.legacy.cluster.types import ClusterTopology

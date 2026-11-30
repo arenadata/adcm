@@ -21,7 +21,7 @@ from cm.legacy.services.concern.distribution import (
     detect_concern_distribution,
     distribute_concern_on_related_objects,
 )
-from cm.legacy.services.concern.flags import BuiltInFlag, lower_flag
+from cm.legacy.services.concern.flags import lower_flag
 from cm.legacy.services.concern.messages import ConcernMessage
 from cm.models import (
     Action,
@@ -37,11 +37,13 @@ from cm.models import (
     Prototype,
     PrototypeImport,
     Provider,
+    QuerySet,
     Service,
     TaskLog,
 )
 from core.cluster import ClusterService
 from core.concern.repo import ConcernRepoI
+from core.concern.types import BuiltInFlag
 from core.concern.types import ConcernType as CoreConcernType
 from core.scenarios.concern import ConcernDistributionScenarios, ConcernScenarios
 from core.spec.keys import is_part_of_group, to_full_key
@@ -183,6 +185,24 @@ class TestConcernsResponse(ADCMDjangoAPISuite):
             self.task_runner().launch_task(task.pk)
 
         return snapshots
+
+    def build_config_flag_qs(self, owner) -> QuerySet[ConcernItem]:
+        return ConcernItem.objects.filter(
+            owner_id=owner.pk, owner_type=owner.content_type, type=ConcernType.FLAG, cause=ConcernCause.CONFIG
+        )
+
+    def remove_config_flag(self, owner) -> None:
+        qs = self.build_config_flag_qs(owner)
+        qs.delete()
+        self.assert_config_flag_absent(owner)
+
+    def assert_config_flag_present(self, owner) -> None:
+        qs = self.build_config_flag_qs(owner)
+        self.assertTrue(qs.exists())
+
+    def assert_config_flag_absent(self, owner) -> None:
+        qs = self.build_config_flag_qs(owner)
+        self.assertFalse(qs.exists())
 
     def test_required_service_concern(self):
         cluster = self.uc.add_cluster(bundle=self.required_service_bundle, name="required_service_cluster")
@@ -340,7 +360,9 @@ class TestConcernsResponse(ADCMDjangoAPISuite):
             hosts.append(self.uc.add_host(provider=self.provider, fqdn=f"host_{host_n}", cluster=cluster))
 
         hostcomponent_entries = []
-        for i, component in enumerate(components.exclude(prototype__name="single_component")):
+        for i, component in enumerate(
+            components.exclude(prototype__name="single_component").order_by("service__prototype__name")
+        ):
             if i % 2 == 0:
                 hostcomponent_entries.append((hosts[0], component))
             else:
@@ -458,6 +480,66 @@ class TestConcernsResponse(ADCMDjangoAPISuite):
             concern, *_ = data["concerns"]
             self.assertEqual(concern["type"], "flag")
             self.assertDictEqual(concern["reason"], expected_concern_reason)
+
+    def test_no_raise_outdated_config_when_only_ignored_changed(self):
+        outdated_flag = "enable_outdated_config"
+        expected_ignore = [
+            "/non-important",
+            "/act-important/non-important",
+            "/act-non-important",
+            "/act-non-important/non-important",
+            "/act-non-important/with-flow",
+            "/sel-important/g-non-important/with-flow",
+            "/sel-non-important",
+            "/sel-non-important/g-with-flow-1/with-flow",
+            "/sel-non-important/g-with-flow-2/non-important",
+        ]
+        cluster = self.uc.add_cluster(bundle=self.config_flag_bundle)
+        service, *_ = self.uc.add_services_to_cluster(["outdated_config_ignore"], cluster=cluster)
+
+        actual_autogen = service.prototype.flag_autogeneration
+        self.assertSetEqual(set(actual_autogen.keys()), {outdated_flag})
+        self.assertTrue(actual_autogen[outdated_flag]["enabled"])
+        self.assertCountEqual(actual_autogen[outdated_flag]["ignore"], expected_ignore)
+
+        service.state = "changed"
+        service.save(update_fields=["state"])
+
+        # Non-flaggable changes
+
+        # Change value of plain field
+        self.uc.change_config(service, {"non-important": "changed"})
+        self.assert_config_flag_absent(service)
+
+        # Turn off group
+        self.uc.change_config(service, meta_diff={"/act-non-important": {"isActive": False}})
+        self.assert_config_flag_absent(service)
+
+        # Change selection
+        self.uc.change_config(
+            service,
+            {"sel-non-important": {"g-with-flow-2": {"non-important": "init"}}},
+            preprocess_config=lambda d: d["sel-non-important"].pop("g-with-flow-1") and d,
+        )
+        self.assert_config_flag_absent(service)
+
+        # Flaggable changes
+
+        self.uc.change_config(service, {"with-flow": "changed"})
+        self.assert_config_flag_present(service)
+        self.remove_config_flag(service)
+
+        self.uc.change_config(service, meta_diff={"/act-important-inside": {"isActive": False}})
+        self.assert_config_flag_present(service)
+        self.remove_config_flag(service)
+
+        self.uc.change_config(
+            service,
+            {"sel-important": {"g-important": {"with-flow": "init"}}},
+            preprocess_config=lambda d: d["sel-important"].pop("g-non-important") and d,
+        )
+        self.assert_config_flag_present(service)
+        self.remove_config_flag(service)
 
     def test_raise_outdated_config_if_configs_differ_only_success(self):
         cluster = self.cluster_1

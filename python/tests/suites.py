@@ -100,6 +100,8 @@ class _ADCMTestCase(TaskFlowMixin, django.test.SimpleTestCase, WithIndependentDi
 
     base_dir = Path(__file__).parent.parent.parent
 
+    maxDiff = None
+
     @classmethod
     def setUpClass(cls) -> None:
         cls._create_directories_on_fs()

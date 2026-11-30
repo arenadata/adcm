@@ -59,7 +59,7 @@ class TestBundle(BaseTestCase):
         return Component.objects.get(service=service, prototype__name=component_name)
 
     def enable_outdated_config_is(self, entity: ADCMEntity, expected_value: bool):
-        self.assertEqual(entity.prototype.flag_autogeneration["enable_outdated_config"], expected_value)
+        self.assertEqual(entity.prototype.flag_autogeneration["enable_outdated_config"]["enabled"], expected_value)
 
     def prepare_bundle_directory(self, config_yaml_content: list[dict]) -> Path:
         bundle_dir = Path(tempfile.mkdtemp())
@@ -84,7 +84,7 @@ class TestBundle(BaseTestCase):
             self.enable_outdated_config_is(defined_true, True)
             self.enable_outdated_config_is(defined_false, False)
             for service in not_defined, defined_true, defined_false:
-                parent_value = service.prototype.flag_autogeneration["enable_outdated_config"]
+                parent_value = service.prototype.flag_autogeneration["enable_outdated_config"]["enabled"]
                 self.enable_outdated_config_is(self.get_component(service, "not_defined"), parent_value)
                 self.enable_outdated_config_is(self.get_component(service, "defined_true"), True)
                 self.enable_outdated_config_is(self.get_component(service, "defined_false"), False)

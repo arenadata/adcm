@@ -17,7 +17,7 @@ import json
 from core.action.job import JobService
 from core.action.job.errors import JobOperationError
 from core.cluster import ClusterService
-from core.types import ADCMCoreType, ConcernID, CoreObjectDescriptor
+from core.types import ADCMCoreType, CoreObjectDescriptor
 from core.versions import is_version_suitable
 from django.db.transaction import atomic, on_commit
 from rbac.scenarios import RBACScenarios
@@ -35,10 +35,8 @@ from cm.legacy.services.concern.checks import (
     object_imports_has_issue,
 )
 from cm.legacy.services.concern.distribution import (
-    ConcernRelatedObjects,
     distribute_concern_on_related_objects,
 )
-from cm.legacy.services.concern.flags import BuiltInFlag, raise_flag
 from cm.legacy.services.concern.locks import get_lock_on_object
 from cm.legacy.services.status.notify import reset_hc_map, reset_objects_in_mm
 from cm.legacy.utils import obj_ref
@@ -50,12 +48,10 @@ from cm.models import (
     ClusterBind,
     Component,
     ConcernCause,
-    ConcernItem,
     ConcernType,
     ConfigLog,
     Host,
     HostComponent,
-    MainObject,
     MaintenanceMode,
     Prototype,
     PrototypeExport,
@@ -235,30 +231,6 @@ def remove_host_from_cluster(host: Host, cluster_service: ClusterService, rbac_s
     reset_objects_in_mm(cluster_service=cluster_service)
 
     return host
-
-
-def raise_outdated_config_flag_if_required(
-    object_: MainObject, cluster_service: ClusterService
-) -> tuple[ConcernID | None, ConcernRelatedObjects]:
-    if object_.state == "created" or not object_.prototype.flag_autogeneration.get("enable_outdated_config", False):
-        return None, {}
-
-    flag = BuiltInFlag.ADCM_OUTDATED_CONFIG.value
-    flag_exists = object_.concerns.filter(
-        name=flag.name, type=ConcernType.FLAG, owner_id=object_.id, owner_type=object_.content_type
-    ).exists()
-    # raise unconditionally here, because message should be from "default" flag
-    owner = CoreObjectDescriptor(id=object_.id, type=orm_object_to_core_type(object_))
-    raise_flag(flag=flag, on_objects=[owner])
-    if not flag_exists:
-        concern_id = ConcernItem.objects.values_list("id", flat=True).get(
-            name=flag.name, type=ConcernType.FLAG, owner_id=object_.id, owner_type=object_.content_type
-        )
-        return concern_id, distribute_concern_on_related_objects(
-            owner=owner, concern_id=concern_id, cluster_service=cluster_service
-        )
-
-    return None, {}
 
 
 def get_hc(cluster: Cluster | None) -> list[dict] | None:

@@ -13,9 +13,10 @@
 from collections.abc import Collection
 from unittest.mock import ANY, patch
 
-from cm.legacy.services.concern.flags import BuiltInFlag, ConcernFlag, lower_all_flags, raise_flag
+from cm.legacy.services.concern.flags import lower_all_flags, raise_flag
 from cm.models import Component, ConcernItem, Service
 from core.action import Task
+from core.concern.types import BuiltInFlag, ConcernFlag
 from core.types import ADCMCoreType, CoreObjectDescriptor
 from tests.suites import ADCMPluginExecutorSuite
 
