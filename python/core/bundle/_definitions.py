@@ -207,7 +207,9 @@ class Definition(GeneralObjectDescription):
     monitoring: Literal["active", "passive"] = "active"
     allow_maintenance_mode: bool = False
     config_group_customization: bool = False
-    flag_autogeneration: dict = field(default_factory=partial(dict, enable_outdated_config=False))
+    flag_autogeneration: dict = field(
+        default_factory=lambda: {"enable_outdated_config": {"enabled": False, "ignore": []}}
+    )
 
     # Dependencies
     required: bool = False

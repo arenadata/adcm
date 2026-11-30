@@ -14,8 +14,6 @@ from collections.abc import Collection
 from enum import Enum
 
 from cm.legacy.services.concern.flags import (
-    BuiltInFlag,
-    ConcernFlag,
     lower_all_flags,
     lower_flag,
     raise_flag,
@@ -23,6 +21,7 @@ from cm.legacy.services.concern.flags import (
 )
 from cm.transition.status import StatusScenarios
 from core.cluster import ClusterService
+from core.concern.types import BuiltInFlag, ConcernFlag
 from core.types import ADCMCoreType, CoreObjectDescriptor
 from django.db.transaction import atomic
 from pydantic import field_validator

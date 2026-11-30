@@ -12,13 +12,14 @@
 
 from cm.converters import orm_object_to_core_descriptor, orm_object_to_core_type
 from cm.impl.object.repo import ObjectRepo
-from cm.legacy.services.concern.flags import BuiltInFlag, ConcernFlag, raise_flag, raise_flag_for_process
+from cm.legacy.services.concern.flags import raise_flag, raise_flag_for_process
 from cm.models import Action, ADCMEntity, Cluster, ConcernCause, ConcernItem, ConcernType, Host, JobLog, TaskLog
 from cm.tests.scripts import build_plan, build_script_spec
 from core.action import ScriptType
 from core.action.job import JobRepoI, JobShortFilter
 from core.action.operations import to_rich_job
 from core.concern.repo import ConcernRepoI
+from core.concern.types import BuiltInFlag, ConcernFlag
 from core.scenarios.concern import ConcernScenarios
 from core.types import ADCMCoreType, CoreObjectDescriptor, Descriptor
 from django.utils import timezone
