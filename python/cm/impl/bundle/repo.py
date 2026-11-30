@@ -322,7 +322,6 @@ def _definition_to_model(
         monitoring=definition.monitoring,
         allow_maintenance_mode=definition.allow_maintenance_mode,
         constraint=definition.constraint,
-        bound_to=definition.bound_to,
         requires=definition.requires,
     )
 

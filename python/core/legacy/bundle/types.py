@@ -25,7 +25,6 @@ ComponentRestrictionOwner: TypeAlias = ComponentNameKey
 class MappingRestrictionType(Enum):
     CONSTRAINT = "constraint"
     REQUIRES = "requires"
-    BOUND_TO = "bound_to"
 
 
 @dataclass(slots=True)
@@ -54,8 +53,6 @@ class MappingRestrictions:
     required_components: dict[ServiceRestrictionOwner | ComponentRestrictionOwner, deque[ComponentNameKey]]
     # Services that should exist when component is mapped
     required_services: dict[ComponentRestrictionOwner, set[ServiceName]]
-    # Should be mapped on the same hosts
-    binds: dict[ComponentRestrictionOwner, ComponentNameKey]
 
 
 @dataclass(slots=True, frozen=True)

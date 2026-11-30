@@ -123,7 +123,6 @@ def cluster_mapping_has_issue_orm_version(cluster: Cluster) -> HasIssue:
     Checks:
       - requires (components only)
       - constraint
-      - bound_to
     """
 
     bundle_restrictions = retrieve_bundle_restrictions(bundle_id=int(cluster.prototype.bundle_id))
