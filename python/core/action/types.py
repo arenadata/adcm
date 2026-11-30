@@ -22,6 +22,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 from typing_extensions import Self
 
+from core.action.internal_scripts import HcAclRule, HostGroupManageScriptParams, HostManageScriptParams
 from core.constants import MM_ACTION_NAMES
 from core.spec.errors import DuplicateSpecEntryError
 from core.spec.hierarchy import HierarchyLevel
@@ -129,12 +130,6 @@ class StateChanges:
         return not any((self.state, self.multi_state_set, self.multi_state_unset))
 
 
-class HcAclRule(NamedTuple):
-    component: str
-    service: str
-    action: Literal["add", "remove"]
-
-
 class ActionInfo(BaseModel):
     id: ActionID
     name: str
@@ -225,6 +220,10 @@ class ServiceManageScriptParams:
     services: list[ServiceManageServiceEntry]
 
 
+# `host_manage` / `host_group_manage` arguments live in `core.action.internal_scripts`,
+# so bundle parsing and stored-plan validation share one set of models.
+
+
 class BundleInfo(NamedTuple):
     # root is directory of bundle like /adcm/data/bundle/somehash
     root: Path
@@ -268,7 +267,8 @@ class TaskActionInfo(NamedTuple):
     is_host_action: bool
 
 
-class HostComponentChanges(NamedTuple):
+@dataclass(slots=True, frozen=True)
+class HostComponentChanges:
     post_upgrade: list[dict] | None
     mapping_delta: TaskMappingDelta | None
 
@@ -432,8 +432,19 @@ class ConfigApplyScript(_InternalScript[Literal["config_apply"], ConfigApplyScri
 class ServiceManageScript(_InternalScript[Literal["service_manage"], ServiceManageScriptParams]): ...
 
 
+class HostManageScript(_InternalScript[Literal["host_manage"], HostManageScriptParams]): ...
+
+
+class HostGroupManageScript(_InternalScript[Literal["host_group_manage"], HostGroupManageScriptParams]): ...
+
+
 InternalScript = Annotated[
-    SimpleInternalScript | HcApplyScript | ConfigApplyScript | ServiceManageScript,
+    SimpleInternalScript
+    | HcApplyScript
+    | ConfigApplyScript
+    | ServiceManageScript
+    | HostManageScript
+    | HostGroupManageScript,
     Field(discriminator="path"),
 ]
 
