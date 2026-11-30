@@ -150,7 +150,6 @@ def convert_object(entity: dict, context: dict) -> Definition:
     _fill_value(result, entity, "config_group_customization")
     _fill_value(result, entity, "allow_maintenance_mode")
     _fill_value(result, entity, "constraint")
-    _fill_value(result, entity, "bound_to")
     _fill_value(result, entity, "requires")
 
     _patch_display_name(result, entity)

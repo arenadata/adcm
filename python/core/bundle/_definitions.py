@@ -214,7 +214,6 @@ class Definition(GeneralObjectDescription):
     # Dependencies
     required: bool = False
     requires: list[dict] = field(default_factory=list)
-    bound_to: dict = field(default_factory=dict)
     constraint: list = field(default_factory=partial(list, (0, "+")))
     exports: list[str] = field(default_factory=list)
     imports: list[ImportDefinition] = field(default_factory=list)

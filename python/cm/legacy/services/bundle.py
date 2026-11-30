@@ -77,13 +77,13 @@ def is_path_correct(raw_path: str) -> bool:
 
 def retrieve_bundle_restrictions(bundle_id: BundleID) -> BundleRestrictions:
     mapping_restrictions = MappingRestrictions(
-        constraints={}, required_components=defaultdict(deque), required_services=defaultdict(set), binds={}
+        constraints={}, required_components=defaultdict(deque), required_services=defaultdict(set)
     )
     service_requires: ServiceDependencies = defaultdict(set)
 
-    for component_name, service_name, constraint, requires, bound_to in (
+    for component_name, service_name, constraint, requires in (
         Prototype.objects.select_related("parent")
-        .values_list("name", "parent__name", "constraint", "requires", "bound_to")
+        .values_list("name", "parent__name", "constraint", "requires")
         .filter(bundle_id=bundle_id, type=ObjectType.COMPONENT)
     ):
         key = ComponentRestrictionOwner(service=service_name, component=component_name)
@@ -109,11 +109,6 @@ def retrieve_bundle_restrictions(bundle_id: BundleID) -> BundleRestrictions:
         constraint = parse_constraint(constraint)
         if constraint.checks:
             mapping_restrictions.constraints[key] = constraint
-
-        if bound_to:
-            mapping_restrictions.binds[key] = ComponentNameKey(
-                component=bound_to["component"], service=bound_to["service"]
-            )
 
     required_services = set()
     for service_name, requires, required in Prototype.objects.values_list("name", "requires", "required").filter(

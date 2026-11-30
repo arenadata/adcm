@@ -219,7 +219,6 @@ class Prototype(ADCMModel):
     shared = models.BooleanField(default=False)
     constraint = models.JSONField(default=partial(list, (0, "+")))
     requires = models.JSONField(default=list)
-    bound_to = models.JSONField(default=dict)
     adcm_min_version = models.CharField(max_length=1000, default=None, null=True)
     monitoring = models.CharField(max_length=1000, choices=MONITORING_TYPE, default="active")
     description = models.TextField(blank=True)
@@ -719,10 +718,6 @@ class Component(ADCMEntity):
     @property
     def requires(self):
         return self.prototype.requires
-
-    @property
-    def bound_to(self):
-        return self.prototype.bound_to
 
     @property
     def monitoring(self):
