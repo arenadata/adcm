@@ -49,6 +49,7 @@ from core.action.job import (
     TaskShortFilter,
     TaskUpdateDTO,
 )
+from core.action.job.errors import MissingActionError
 from core.action.operations import flatten_execution_plan
 from core.action.scheduler import Claimer
 from core.action.types import JobSpecV1, Script, ScriptSpec
@@ -115,7 +116,7 @@ class JobRepo(JobRepoI):
 
         if not task_record.action:
             message = f"Task identified by {id} doesn't have linked action"
-            raise RuntimeError(message)
+            raise MissingActionError(message)
 
         action_prototype = task_record.action.prototype
         target_ = bundle = None
@@ -237,7 +238,7 @@ class JobRepo(JobRepoI):
             filter_kwargs["status__in"] = filter_.statuses
 
         query = TaskLog.objects.filter(**filter_kwargs).values_list(
-            "id", "executor", "pid", "status", "lock_id", "action_id", "action__name", "action___venv"
+            "id", "executor", "pid", "status", "lock_id", "is_blocking", "action_id", "action__name", "action___venv"
         )
         return [_task_log_fields_to_short_info(fields) for fields in query]
 
@@ -446,12 +447,13 @@ class JobClaimer(Claimer):
 
 
 def _task_log_fields_to_short_info(fields: tuple) -> TaskShortInfo:
-    id_, executor, pid, status, lock_id, action_id, action_name, action_venv = fields
+    id_, executor, pid, status, lock_id, is_blocking, action_id, action_name, action_venv = fields
     return TaskShortInfo(
         id=id_,
         worker=_to_worker_info(executor=executor, pid=pid),
         status=ExecutionStatus(status.lower()),
         lock_id=lock_id,
+        is_blocking=is_blocking,
         action=ActionShortInfo(id=action_id, name=action_name, venv=action_venv),
     )
 

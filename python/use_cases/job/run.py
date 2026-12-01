@@ -38,6 +38,7 @@ from core.action import (
     is_operation_step_task,
 )
 from core.action.job import JobRepoI, JobShortFilter, JobUpdateDTO, TaskShortFilter, TaskUpdateDTO
+from core.action.job.errors import MissingActionError
 from core.action.job.operations import (
     TaskCompletionStatus,
     calculate_owner_state_changes,
@@ -404,13 +405,12 @@ class MarkTaskBroken:
     ) -> Success[None] | Fail[str]:
         new_status = ExecutionStatus.BROKEN
 
-        # if there will be a shortes version of task that suites this UC, use it, since `get_task` returns too much
-        task = self.repo.get_task(id=task_id)
+        task_short, *_ = self.repo.find_tasks_short(TaskShortFilter(ids=(task_id,)))
 
         if not from_status:
             update_data = TaskUpdateDTO(status=new_status, finish_date=environment.now())
             self.repo.update_task(id=task_id, data=update_data)
-        elif task.status != from_status:
+        elif task_short.status != from_status:
             return Fail("status of job has changed")
         else:
             updated = self.repo.change_task_status(id=task_id, previous=from_status, new=new_status)
@@ -423,14 +423,29 @@ class MarkTaskBroken:
         )
         self.repo.change_status_of_task_jobs(task_id=task_id, previous=UNFINISHED_STATUSES, new=new_status)
 
-        if task.is_blocking:
+        if task_short.is_blocking:
             delete_task_lock_concern(task_id=task_id)
         else:
             delete_task_flag_concern(task_id=task_id)
 
-        if is_operation_step_task(task.action_process):
-            self.update_calling_process.do(
-                process=task.action_process, task=task, task_owner=task.owner, task_status=new_status
+        try:
+            # Re-requesting task in order to process wizard callback.
+            # Heavier than required, since there's an option to determine if this callback (=> request) is required,
+            # yet it'll make short task retrieval heavier too, which is bad.
+            # Consider either introducing new type specific for broken UC and simplify/diversify wizard callback,
+            # if once more this code becomes a problem of sorts.
+            task = self.repo.get_task(id=task_id)
+
+            if is_operation_step_task(task.action_process):
+                self.update_calling_process.do(
+                    process=task.action_process, task=task, task_owner=task.owner, task_status=new_status
+                )
+        except MissingActionError:
+            logger.warning(
+                "Attempted to retrieve full task (id=%s) info for operation finalization, "
+                "but failed due to action absense. "
+                "If bundle with action was deleted, it is an expected behavior.",
+                task_id,
             )
 
         return Success(None)
