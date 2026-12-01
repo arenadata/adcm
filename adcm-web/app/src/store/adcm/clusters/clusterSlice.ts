@@ -10,10 +10,11 @@ import { showError } from '@store/notificationsSlice';
 import { RequestState } from '@models/loadState';
 import { processErrorResponse } from '@utils/responseUtils';
 import {
-  attachContractVersionsToClusters,
-  getUniqueClusterPrototypeIds,
+  attachContractVersionsToEntities,
+  getUniqueEntityPrototypeIds,
   mergeClusterPreservingContractVersion,
 } from '@utils/contractVersionUtils';
+import { upsertConcern } from '@utils/concernStoreUtils';
 
 interface AdcmClusterState {
   cluster?: AdcmCluster;
@@ -26,7 +27,7 @@ const loadClusterFromBackend = createAsyncThunk(
   async (arg: number, thunkAPI) => {
     try {
       const cluster = await AdcmClustersApi.getCluster(arg);
-      const prototypeIds = getUniqueClusterPrototypeIds([cluster]);
+      const prototypeIds = getUniqueEntityPrototypeIds([cluster]);
       let prototypes: AdcmPrototype[] = [];
       if (prototypeIds.length) {
         try {
@@ -39,7 +40,7 @@ const loadClusterFromBackend = createAsyncThunk(
           prototypes = [];
         }
       }
-      const [enriched] = attachContractVersionsToClusters([cluster], prototypes);
+      const [enriched] = attachContractVersionsToEntities([cluster], prototypes) as AdcmCluster[];
       return enriched;
     } catch (error) {
       thunkAPI.dispatch(showError({ message: 'Cluster not found' }));
@@ -115,10 +116,10 @@ const clusterSlice = createSlice({
     });
     builder.addCase(wsActions.create_cluster_concern, (state, action) => {
       const { id: clusterId, changes: newConcern } = action.payload.object;
-      if (state.cluster?.id === clusterId && state.cluster.concerns.every((concern) => concern.id !== newConcern.id)) {
+      if (state.cluster?.id === clusterId) {
         state.cluster = {
           ...state.cluster,
-          concerns: [...state.cluster.concerns, newConcern],
+          concerns: upsertConcern(state.cluster.concerns, newConcern),
         };
       }
     });

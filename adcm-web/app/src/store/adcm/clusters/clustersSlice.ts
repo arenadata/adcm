@@ -8,10 +8,11 @@ import { defaultSpinnerDelay } from '@constants';
 import { wsActions } from '@store/middlewares/wsMiddleware.constants';
 import { LoadState } from '@models/loadState';
 import {
-  attachContractVersionsToClusters,
-  getUniqueClusterPrototypeIds,
+  attachContractVersionsToEntities,
+  getUniqueEntityPrototypeIds,
   mergeClusterPreservingContractVersion,
 } from '@utils/contractVersionUtils';
+import { upsertConcern } from '@utils/concernStoreUtils';
 
 type AdcmClustersState = {
   clusters: AdcmCluster[];
@@ -28,7 +29,7 @@ const loadClustersFromBackend = createAsyncThunk('adcm/clusters/loadClustersFrom
 
   try {
     const batch = await AdcmClustersApi.getClusters(filter, sortParams, paginationParams);
-    const prototypeIds = getUniqueClusterPrototypeIds(batch.results);
+    const prototypeIds = getUniqueEntityPrototypeIds(batch.results);
     let prototypes: AdcmPrototype[] = [];
     if (prototypeIds.length) {
       try {
@@ -41,7 +42,7 @@ const loadClustersFromBackend = createAsyncThunk('adcm/clusters/loadClustersFrom
         prototypes = [];
       }
     }
-    const results = attachContractVersionsToClusters(batch.results, prototypes);
+    const results = attachContractVersionsToEntities(batch.results, prototypes) as AdcmCluster[];
     return { ...batch, results };
   } catch (error) {
     return thunkAPI.rejectWithValue(error);
@@ -129,9 +130,9 @@ const clustersSlice = createSlice({
       const { id: clusterId, changes: newConcern } = action.payload.object;
       state.clusters = updateIfExists<AdcmCluster>(
         state.clusters,
-        (cluster) => cluster.id === clusterId && cluster.concerns.every((concern) => concern.id !== newConcern.id),
+        (cluster) => cluster.id === clusterId,
         (cluster) => ({
-          concerns: [...cluster.concerns, newConcern],
+          concerns: upsertConcern(cluster.concerns, newConcern),
         }),
       );
     });

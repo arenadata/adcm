@@ -15,6 +15,7 @@ from audit.alt.api import audit_create, audit_delete
 from cm.errors import AdcmEx
 from cm.legacy.api import delete_host_provider
 from cm.models import ObjectType, Prototype, Provider
+from core.action.job import JobService
 from dishka import FromDishka
 from django.db.utils import IntegrityError
 from django_filters.rest_framework.backends import DjangoFilterBackend
@@ -158,43 +159,44 @@ class ProviderViewSet(PermissionListMixin, ConfigSchemaMixin, RetrieveModelMixin
         return Response(data=ProviderSerializer(host_provider).data, status=HTTP_201_CREATED)
 
     @audit_delete(name="Provider deleted", object_=provider_from_lookup, removed_on_success=True)
-    def destroy(self, request, *args, **kwargs):  # noqa: ARG002
+    @inject
+    def destroy(
+        self,
+        request,  # noqa: ARG002
+        *args,  # noqa: ARG002
+        job_service: FromDishka[JobService],
+        **kwargs,  # noqa: ARG002
+    ):
         host_provider = self.get_object()
-        delete_host_provider(host_provider)
+        delete_host_provider(host_provider, job_service=job_service)
         return Response(status=HTTP_204_NO_CONTENT)
 
 
 @document_config_host_group_viewset(object_type="hostprovider")
 @audit_config_host_group_viewset(retrieve_owner=parent_provider_from_lookup)
-class ProviderCHGViewSet(CHGViewSet):
-    ...
+class ProviderCHGViewSet(CHGViewSet): ...
 
 
 @document_host_config_host_group_viewset(object_type="hostprovider")
 @audit_host_config_host_group_viewset(retrieve_owner=parent_provider_from_lookup)
-class ProviderHostCHGViewSet(HostCHGViewSet):
-    ...
+class ProviderHostCHGViewSet(HostCHGViewSet): ...
 
 
 @document_config_viewset(object_type="hostprovider config group", operation_id_variant="HostProviderConfigGroup")
 @audit_config_config_host_group_viewset(retrieve_owner=parent_provider_from_lookup)
-class ProviderConfigCHGViewSet(ConfigLogViewSet):
-    ...
+class ProviderConfigCHGViewSet(ConfigLogViewSet): ...
 
 
 @document_action_viewset(object_type="hostprovider")
 @audit_action_viewset(retrieve_owner=parent_provider_from_lookup)
-class ProviderActionViewSet(ActionViewSet):
-    ...
+class ProviderActionViewSet(ActionViewSet): ...
 
 
 @document_config_viewset(object_type="hostprovider")
 @audit_config_viewset(type_in_name="Provider", retrieve_owner=parent_provider_from_lookup)
-class ProviderConfigViewSet(ConfigLogViewSet):
-    ...
+class ProviderConfigViewSet(ConfigLogViewSet): ...
 
 
 @document_upgrade_viewset(object_type="hostprovider")
 @audit_upgrade_viewset(retrieve_owner=parent_provider_from_lookup)
-class ProviderUpgradeViewSet(UpgradeViewSet):
-    ...
+class ProviderUpgradeViewSet(UpgradeViewSet): ...

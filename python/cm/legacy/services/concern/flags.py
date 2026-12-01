@@ -12,12 +12,12 @@
 
 from collections import defaultdict
 from collections.abc import Callable, Collection
-from dataclasses import dataclass
-from enum import Enum
 from functools import partial, reduce
 from itertools import chain
 from operator import or_
 
+from core.cluster import ClusterService
+from core.concern.types import ConcernFlag
 from core.types import CoreObjectDescriptor
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q
@@ -33,23 +33,7 @@ from cm.legacy.services.concern.messages import (
     build_concern_reason,
     build_placeholders_for_process,
 )
-from cm.models import Action, ADCMEntity, ConcernCause, ConcernItem, ConcernType
-
-
-@dataclass(slots=True, frozen=True)
-class ConcernFlag:
-    name: str
-    message: str
-    cause: ConcernCause | None = None
-
-
-class BuiltInFlag(Enum):
-    ADCM_OUTDATED_CONFIG = ConcernFlag(
-        name="adcm_outdated_config", message="outdated config", cause=ConcernCause.CONFIG
-    )
-    ACTION_PROCESS_RUNNING = ConcernFlag(
-        name="action_process_running", message="configuring process ${target}", cause=ConcernCause.CONFIGURING_PROCESS
-    )
+from cm.models import Action, ADCMEntity, ConcernItem, ConcernType
 
 
 def raise_flag_for_process(
@@ -98,7 +82,7 @@ def lower_all_flags(on_objects: Collection[CoreObjectDescriptor]) -> bool:
 
 
 def update_hierarchy_for_flag(
-    flag: ConcernFlag, on_objects: Collection[CoreObjectDescriptor]
+    flag: ConcernFlag, on_objects: Collection[CoreObjectDescriptor], cluster_service: ClusterService
 ) -> AffectedObjectConcernMap:
     # not all of these can be considered "affected", but there's little way to know the difference
     processed: AffectedObjectConcernMap = defaultdict(lambda: defaultdict(set))
@@ -110,7 +94,9 @@ def update_hierarchy_for_flag(
     ):
         concern_id = concern.id
         owner = CoreObjectDescriptor(id=concern.owner_id, type=model_name_to_core_type(concern.owner_type.model))
-        related_objects = distribute_concern_on_related_objects(owner=owner, concern_id=concern.id)
+        related_objects = distribute_concern_on_related_objects(
+            owner=owner, concern_id=concern.id, cluster_service=cluster_service
+        )
         for core_type, object_ids in related_objects.items():
             for object_id in object_ids:
                 processed[core_type][object_id].add(concern_id)

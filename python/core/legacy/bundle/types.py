@@ -11,11 +11,11 @@
 # limitations under the License.
 
 from collections import deque
-from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
-from typing import NamedTuple, TypeAlias
+from typing import TypeAlias
 
+from core.cluster import Constraint
 from core.types import ComponentNameKey, ServiceName, ServiceNameKey
 
 ServiceRestrictionOwner: TypeAlias = ServiceNameKey
@@ -25,7 +25,6 @@ ComponentRestrictionOwner: TypeAlias = ComponentNameKey
 class MappingRestrictionType(Enum):
     CONSTRAINT = "constraint"
     REQUIRES = "requires"
-    BOUND_TO = "bound_to"
 
 
 @dataclass(slots=True)
@@ -41,20 +40,6 @@ class MissingServiceRequiresViolation:
     dependant_object: ServiceRestrictionOwner | ComponentRestrictionOwner
 
 
-HostsAmount: TypeAlias = int
-
-
-# Constraints - Requirements On Mapped Hosts Amount
-
-
-SupportedConstraintFormat: TypeAlias = tuple[str] | tuple[HostsAmount | str, HostsAmount | str]
-
-
-class Constraint(NamedTuple):
-    internal: SupportedConstraintFormat
-    checks: tuple[Callable[[HostsAmount, HostsAmount], bool], ...]
-
-
 # Bundle Restrictions
 
 # Services that should be added to cluster
@@ -68,8 +53,6 @@ class MappingRestrictions:
     required_components: dict[ServiceRestrictionOwner | ComponentRestrictionOwner, deque[ComponentNameKey]]
     # Services that should exist when component is mapped
     required_services: dict[ComponentRestrictionOwner, set[ServiceName]]
-    # Should be mapped on the same hosts
-    binds: dict[ComponentRestrictionOwner, ComponentNameKey]
 
 
 @dataclass(slots=True, frozen=True)

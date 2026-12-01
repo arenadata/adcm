@@ -26,6 +26,7 @@ from pydantic import (
 
 from core.bundle._parsing.shared.templates import Template
 from core.bundle._parsing.shared.validation import (
+    license_is_correct_path,
     min_less_than_max,
     patch_masking,
     template_script_is_correct_path,
@@ -116,12 +117,6 @@ class ComponentRequiresSchema:
 
 
 @dataclass(slots=True)
-class BoundSchema:
-    service: str
-    component: str
-
-
-@dataclass(slots=True)
 class ImportSchema:
     versions: Annotated[VersionsSchema | None, Field(default=None), AfterValidator(min_less_than_max)]
     required: Annotated[StrictBool | None, Field(default=None)]
@@ -136,7 +131,7 @@ class ImportSchema:
         return self
 
 
-License = Annotated[str | None, Field(default=None)]
+License = Annotated[str | None, Field(default=None), AfterValidator(license_is_correct_path)]
 
 Export = Annotated[str | list[str] | None, Field(default=None)]
 Imports = Annotated[dict[str, ImportSchema] | None, Field(alias="import", default=None)]
