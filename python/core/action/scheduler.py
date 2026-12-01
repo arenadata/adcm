@@ -15,12 +15,14 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import Enum
+from pathlib import Path
 from typing import Literal, Protocol, TypeAlias
 import time
 
-from core.action._types import ExecutionStatus, JobShortInfo, TaskRunnerEnvironment, TaskShortInfo, WorkerInfo
+from core.action.types import ExecutionStatus, JobShortInfo, TaskRunnerEnvironment, TaskShortInfo, WorkerInfo
+from core.result import Fail, Success
 from core.shortcuts import UTC
-from core.types import JobID, TaskID
+from core.types import PID, JobID, TaskID
 
 
 def utc_now() -> datetime:
@@ -47,12 +49,44 @@ class Clock:
         self.next_tick_after = self.now() + self.period
 
 
-class Terminator(Protocol):
-    def terminate_task(self, task: TaskShortInfo) -> None:
+class Limiter(Protocol):
+    def tick(self, outcome: Success | Fail) -> None:
+        """
+        Blocks until the next pass may start, judging by the outcome of the previous pass
+        """
         ...
 
-    def terminate_job(self, job: JobShortInfo) -> None:
-        ...
+
+@dataclass(slots=True)
+class FixedRateLimiter:
+    """
+    Next pass starts on the next tick, whatever the previous pass did
+    """
+
+    clock: Clock
+
+    def tick(self, outcome: Success | Fail) -> None:  # noqa: ARG002
+        self.clock.sleep_until_next_tick()
+
+
+@dataclass(slots=True)
+class BusyAwareLimiter:
+    """
+    Next pass starts at once after a pass that did some work, otherwise on the next tick:
+    e.g. task scheduled by one launcher pass is queued by the next one without waiting a whole tick
+    """
+
+    clock: Clock
+
+    def tick(self, outcome: Success | Fail) -> None:
+        if not outcome:
+            self.clock.sleep_until_next_tick()
+
+
+class Terminator(Protocol):
+    def terminate_task(self, task: TaskShortInfo) -> None: ...
+
+    def terminate_job(self, job: JobShortInfo) -> None: ...
 
 
 TerminatorRegistry: TypeAlias = Mapping[TaskRunnerEnvironment, Terminator]
@@ -68,8 +102,7 @@ LivenessReport = Mapping[TaskLivenessStatus, list[TaskShortInfo]]
 
 
 class TaskMonitor(Protocol):
-    def analyze_liveness(self, tasks: Iterable[TaskShortInfo]) -> LivenessReport:
-        ...
+    def analyze_liveness(self, tasks: Iterable[TaskShortInfo]) -> LivenessReport: ...
 
 
 TaskMonitorRegistry: TypeAlias = Mapping[TaskRunnerEnvironment, TaskMonitor]
@@ -78,8 +111,17 @@ TaskMonitorRegistry: TypeAlias = Mapping[TaskRunnerEnvironment, TaskMonitor]
 class TaskQueuer(Protocol):
     env: TaskRunnerEnvironment
 
-    def queue(self, task_id: TaskID) -> WorkerInfo:
-        ...
+    def queue(self, task_id: TaskID) -> WorkerInfo: ...
+
+
+class ProcessStarter(Protocol):
+    """
+    Starts a task's process on this machine. Kept separate from `TaskQueuer` since queueing is about picking
+    an environment (local/celery/...), while this is specifically "spawn it here, now" — used directly by
+    immediate (non-scheduled) task launch as well as by the local queuer.
+    """
+
+    def start(self, task_id: TaskID, code_dir: Path, log_dir: Path) -> PID: ...
 
 
 class Claimer(Protocol):
@@ -88,11 +130,11 @@ class Claimer(Protocol):
     (e.g. `select_for_update`, external locks), hence kept separate from `JobRepoI`.
     """
 
-    def claim_task(self, task_id: TaskID, expected_status: ExecutionStatus) -> AbstractContextManager[TaskID | None]:
-        ...
+    def claim_task(
+        self, task_id: TaskID, expected_status: ExecutionStatus
+    ) -> AbstractContextManager[TaskID | None]: ...
 
-    def claim_job(self, job_id: JobID, expected_status: ExecutionStatus) -> AbstractContextManager[JobID | None]:
-        ...
+    def claim_job(self, job_id: JobID, expected_status: ExecutionStatus) -> AbstractContextManager[JobID | None]: ...
 
     def claim_first_scheduled_or_created_task(
         self,

@@ -11,3 +11,74 @@
       required: false
   contract_version: '2.1'
   venv: '2.16'
+
+- type: service
+  venv: '2.16'
+  version: '1'
+  description: flag autogen expected to be propagated from cluster
+  name: outdated_config_ignore
+  config:
+    - &i_plain_implicit
+      name: with-flow
+      type: string
+      default: "init"
+      description: When this changed, flag should be raised
+    - &ni_plain
+      name: non-important
+      type: string
+      default: "init"
+      enable_outdated_config: false
+      description: When this changed, no flag
+    - name: act-important
+      type: group
+      activatable: true
+      active: true
+      subs:
+        - <<: *i_plain_implicit
+        - <<: *ni_plain
+    - name: act-non-important
+      type: group
+      activatable: true
+      active: true
+      enable_outdated_config: false
+      subs:
+        - <<: *ni_plain
+        - <<: *i_plain_implicit
+    - name: act-important-inside
+      type: group
+      activatable: true
+      active: true
+      description: Expected on (de)activation to raise flag due to nested important field
+      enable_outdated_config: false
+      subs:
+        - <<: *i_plain_implicit
+          name: important
+          enable_outdated_config: true
+    - name: sel-important
+      type: selection_group
+      default: g-non-important
+      subs:
+        - name: g-non-important
+          type: group
+          enable_outdated_config: false
+          subs:
+            - <<: *i_plain_implicit
+        - name: g-important
+          type: group
+          subs:
+            - <<: *i_plain_implicit
+    - name: sel-non-important
+      type: selection_group
+      default: g-with-flow-1
+      enable_outdated_config: false
+      subs:
+        - name: g-with-flow-1
+          type: group
+          subs:
+            - <<: *i_plain_implicit
+        - name: g-with-flow-2
+          type: group
+          subs:
+            - <<: *ni_plain
+
+      

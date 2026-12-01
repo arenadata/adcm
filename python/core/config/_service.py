@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
-from typing import Literal, Protocol, TypeVar
+from typing import Final, Literal, Protocol, TypeVar
 
 from core.config import files, operations, spec
 from core.config._config import detect_active_groups, detect_changes, nested_to_flat
@@ -24,6 +24,7 @@ from core.config._pattern_validators import PossiblyEncryptedPatternValidator
 from core.config._repo import ConfigRepoI, ObjectWithoutConfigError
 from core.config._secrets import AnsibleSecrets
 from core.config._types import (
+    Change,
     ChangeRequest,
     ConfigOwner,
     Configuration,
@@ -32,6 +33,7 @@ from core.config._types import (
     Defaults,
     FlatConfiguration,
     HostGroupConfigOwner,
+    ParameterLevelName,
     RevisionDiff,
 )
 from core.config._validate import (
@@ -54,11 +56,14 @@ from core.types import (
     Descriptor,
     HostDesc,
     HostGroupDescriptor,
+    ObjectID,
     ObjectOrGroup,
     PrototypeID,
     TaskDescriptor,
 )
 import core.config
+
+_ANSIBLE_SSH_PRIVATE_KEY_FILE: Final = ParameterLevelName("ansible_ssh_private_key_file")
 
 T = TypeVar("T")
 
@@ -66,6 +71,7 @@ T = TypeVar("T")
 @dataclass(slots=True)
 class NewConfigurationResult:
     encrypted_config: Configuration
+    changes: list[Change]
     has_changed: bool
 
 
@@ -209,6 +215,11 @@ class ConfigService:
     ) -> dict[HostGroupDescriptor, Configuration]:
         return self.repo.find_host_group_configurations(owner=owner)
 
+    def retrieve_configs_with_revision(
+        self, objects: dict[ADCMCoreType, set[ObjectID]]
+    ) -> dict[CoreObjectDescriptor, ConfigID]:
+        return self.repo.retrieve_configs_with_revision(objects=objects)
+
     def prepare_revision_diffs(
         self,
         revisions: dict[CoreObjectDescriptor, RevisionDiffSource],
@@ -326,6 +337,7 @@ class ConfigService:
 
         return NewConfigurationResult(
             encrypted_config=Configuration(values=encrypted_values, attributes=new.attributes),
+            changes=validation_result.value.changes,
             has_changed=validation_result.value.has_changed,
         )
 
@@ -345,7 +357,7 @@ class ConfigService:
                 )
 
             case Success():
-                return NewConfigurationResult(encrypted_config=configuration, has_changed=False)
+                return NewConfigurationResult(encrypted_config=configuration, changes=[], has_changed=False)
 
             case Fail(value=violations):
                 err = _format_validation_violations_to_error(violations=violations, specification=specification)
@@ -539,7 +551,7 @@ def _write_to_files_dir_with_prefix(
     # So when we create that key from playbook and save it in ADCM we get
     # "Load key : invalid format" on next connect to host.
     if (
-        is_parameter_file_name_startswith(file_name=parameter_identifier, name="ansible_ssh_private_key_file")
+        is_parameter_file_name_startswith(file_name=parameter_identifier, name=_ANSIBLE_SSH_PRIVATE_KEY_FILE)
         and decoded_content != ""
         and decoded_content[-1] == "-"
     ):

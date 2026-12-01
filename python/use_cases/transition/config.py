@@ -18,8 +18,11 @@ from cm.errors import AdcmEx
 from cm.legacy.services.concern import delete_issue
 from cm.legacy.services.job.run import update_related_configs
 from cm.models import ADCM, ADCMEntity, ConcernCause, ConfigHostGroup, ConfigLog, MainObject
+from cm.transition.concern import ConcernScenariosImpl
 from cm.transition.status import StatusScenarios
+from core.cluster import ClusterService
 from core.config.constants import SYSTEM_CONFIG_CREATOR
+from core.locks import LockRepoI
 from core.scenarios.config import ConfigScenarios
 from core.types import ADCMHostGroupType, ConfigID, CoreObjectDescriptor, Descriptor, HostGroupDescriptor, JobID
 from django.db.transaction import atomic
@@ -30,15 +33,13 @@ T = TypeVar("T", contravariant=True)
 
 
 class InputConfigConverter(Protocol[T]):
-    def __call__(self, configuration: T, specification: core.config.spec.FullSpec, /) -> core.config.Configuration:
-        ...
+    def __call__(self, configuration: T, specification: core.config.spec.FullSpec, /) -> core.config.Configuration: ...
 
 
 class ChangesConverter(Protocol[T]):
     def __call__(
         self, configuration: T, specification: core.config.spec.FullSpec, /
-    ) -> list[core.config.ChangeRequest]:
-        ...
+    ) -> list[core.config.ChangeRequest]: ...
 
 
 HasChanged: TypeAlias = bool
@@ -50,6 +51,8 @@ class UpdateConfigurationOfObject:
     config_service: core.config.ConfigService
     rbac_scenarios: RBACScenarios
     status_scenarios: StatusScenarios
+    cluster_service: ClusterService
+    concern_scenarios: ConcernScenariosImpl
 
     def do(
         self,
@@ -59,8 +62,6 @@ class UpdateConfigurationOfObject:
         convert: InputConfigConverter[T],
         config_extra_info: core.config.ConfigurationExtraInfo,
     ) -> ConfigID:
-        from cm.legacy.api import raise_outdated_config_flag_if_required
-
         concern_id, related_objects = None, {}
 
         owner_descriptor = converters.orm_object_to_core_descriptor(owner)
@@ -83,9 +84,9 @@ class UpdateConfigurationOfObject:
             # related configs should be updated
 
             delete_issue(owner=owner_descriptor, cause=ConcernCause.CONFIG)
-            # flag on ADCM can't be raised
-            if not isinstance(owner, ADCM) and result.has_changed:
-                concern_id, related_objects = raise_outdated_config_flag_if_required(object_=owner)
+            concern_id, related_objects = self.concern_scenarios.raise_outdated_config_flag_if_required(
+                object_=owner, changes=result.changes, cluster_service=self.cluster_service
+            )
             self.rbac_scenarios.apply_policy_for_new_config(
                 config_object=owner, config_log=_get_config_log(id_=main_config_log_id)
             )
@@ -104,6 +105,8 @@ class UpdateConfigurationOfHostGroup:
     config_service: core.config.ConfigService
     rbac_scenarios: RBACScenarios
     status_scenarios: StatusScenarios
+    cluster_service: ClusterService
+    concern_scenarios: ConcernScenariosImpl
 
     def do(
         self,
@@ -114,7 +117,6 @@ class UpdateConfigurationOfHostGroup:
         config_extra_info: core.config.ConfigurationExtraInfo,
         group: ConfigHostGroup,
     ) -> ConfigID:
-        from cm.legacy.api import raise_outdated_config_flag_if_required
 
         concern_id, related_objects = None, {}
 
@@ -146,9 +148,9 @@ class UpdateConfigurationOfHostGroup:
             )
 
             delete_issue(owner=owner_descriptor, cause=ConcernCause.CONFIG)
-            # flag on ADCM can't be raised
-            if not isinstance(owner, ADCM) and result.has_changed:
-                concern_id, related_objects = raise_outdated_config_flag_if_required(object_=owner)
+            concern_id, related_objects = self.concern_scenarios.raise_outdated_config_flag_if_required(
+                object_=owner, changes=result.changes, cluster_service=self.cluster_service
+            )
             self.rbac_scenarios.apply_policy_for_new_config(config_object=owner, config_log=_get_config_log(config_id))
 
             # see why it's in here in main config save
@@ -173,6 +175,7 @@ class UpdateConfigurationFromJob:
     config_service: core.config.ConfigService
     rbac_scenarios: RBACScenarios
     status_scenarios: StatusScenarios
+    lock_repo: LockRepoI
 
     def do(
         self,
@@ -186,6 +189,7 @@ class UpdateConfigurationFromJob:
         owner_orm: ADCMEntity,
     ) -> tuple[list[core.config.ChangeRequest], HasChanged]:
         with atomic():
+            self.lock_repo.register_lock_on_object_waiting(target=owner, aspect="config")
             specification, defaults = self.config_service.retrieve_specification_with_defaults(owner=owner)
             changes = convert(changes_input, specification)
 

@@ -14,14 +14,14 @@ from collections.abc import Collection
 from enum import Enum
 
 from cm.legacy.services.concern.flags import (
-    BuiltInFlag,
-    ConcernFlag,
     lower_all_flags,
     lower_flag,
     raise_flag,
     update_hierarchy_for_flag,
 )
 from cm.transition.status import StatusScenarios
+from core.cluster import ClusterService
+from core.concern.types import BuiltInFlag, ConcernFlag
 from core.types import ADCMCoreType, CoreObjectDescriptor
 from django.db.transaction import atomic
 from pydantic import field_validator
@@ -121,7 +121,9 @@ class ADCMChangeFlagPluginExecutor(ADCMAnsiblePluginExecutor[ChangeFlagArguments
 
                 changed = raise_flag(flag=flag, on_objects=targets)
                 if changed:
-                    added = update_hierarchy_for_flag(flag=flag, on_objects=targets)
+                    added = update_hierarchy_for_flag(
+                        flag=flag, on_objects=targets, cluster_service=self._container.get(ClusterService)
+                    )
                     status_scenarios = self._container.get(StatusScenarios)
                     status_scenarios.notify_about_redistributed_concerns_from_maps(added=added, removed={})
             case ChangeFlagOperation.DOWN:

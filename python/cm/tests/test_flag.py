@@ -13,12 +13,13 @@
 from pathlib import Path
 import random
 
+from core.concern.types import BuiltInFlag, ConcernFlag
 from core.types import ADCMCoreType, CoreObjectDescriptor
 from tests.base import BaseTestCase
 
 from cm.converters import orm_object_to_core_type
 from cm.legacy.services.concern import create_issue
-from cm.legacy.services.concern.flags import BuiltInFlag, ConcernFlag, lower_all_flags, lower_flag, raise_flag
+from cm.legacy.services.concern.flags import lower_all_flags, lower_flag, raise_flag
 from cm.models import (
     Cluster,
     Component,
