@@ -22,6 +22,7 @@ from core.bundle._parsing.v_2_0.actions import (
     BeforeUpgradeCleanScript,
     BundleSwitchInternalScript,
     ConfigApplyInternalScript,
+    RunOptions,
     StateActionResultSchema,
 )
 from core.bundle._parsing.v_2_0.schema import Masking, ScriptsTemplate, StatesSchema, VersionsSchema
@@ -60,6 +61,8 @@ class _UpgradeWithActionBase(SimpleUpgrade):
     masking: Masking
     on_fail: Annotated[StateActionResultSchema | None, Field(default=None)]
     on_success: Annotated[StateActionResultSchema | None, Field(default=None)]
+
+    run_options: Annotated[RunOptions | None, Field(default=None)]
 
     @model_validator(mode="after")
     def exclusive_masking_and_states(self):
