@@ -13,6 +13,8 @@
 
 from pathlib import Path
 
+from core.action.job._repo import JobShortFilter
+from core.action.operations import to_rich_jobs
 from core.cluster import ClusterService
 from core.legacy.cluster.types import HostComponentEntry
 from core.types import CoreObjectDescriptor
@@ -301,8 +303,14 @@ class TestInventoryAndMaintenanceMode(GenericTestCase):
 
         task_id = launched_task.pk
 
+        job_repo = JobRepo()
+        short_jobs = job_repo.find_jobs_short(JobShortFilter(task_ids=[task_id]))
+        spec = job_repo.get_job_specs(action.pk)
+        job, *_ = to_rich_jobs(spec, short_jobs).values()
+
         inventory = prepare_ansible_inventory(
-            task=JobRepo().get_task(task_id),
+            task=job_repo.get_task(task_id),
+            job=job,
             topology=retrieve_cluster_topology(cluster_id),
             cluster_service=self.uc.container.get(ClusterService),
             config_service=self.uc.container.get(core.config.ConfigService),
