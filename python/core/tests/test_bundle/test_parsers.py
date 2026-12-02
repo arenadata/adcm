@@ -28,6 +28,7 @@ from core.action.types import (
     JobDetails,
     JobSpecV1,
     PythonScript,
+    RunOptions,
     ScriptSpec,
     SimpleInternalScript,
 )
@@ -45,7 +46,7 @@ from core.bundle._definitions import (
 from core.bundle._errors import BundleParsingError, BundleValidationError
 from core.bundle._parsing import check_adcm_min_version, extract_parsing_meta, v_2_1
 from core.bundle._parsing.shared.targets import ActionWizardStages
-from core.bundle._parsing.types import BundleParser, RootEntry, VersionTag
+from core.bundle._parsing.types import ActionPropagate, BundleParser, RootEntry, VersionTag
 from core.bundle._parsing.v_2_0.actions import ClusterObjectAction, ConfigApplyInternalScript
 from core.bundle._parsing.v_2_0.upgrades import UpgradeWithScripts
 from core.bundle._validate import check_config_definition, check_templates_are_correct
@@ -214,7 +215,7 @@ class _TestTemplate:
                         scripts=scripts_data,
                         template_path=template_path,
                         mode="action",
-                        action_allow_to_terminate=False,
+                        propagate=ActionPropagate(is_terminatable=False, run_options=RunOptions()),
                     )
 
                     self.assertEqual(result.scripts["/0-s1"].script.path, str(expected_path))
@@ -276,7 +277,10 @@ class _TestTemplate:
 
             with self.assertRaises(BundleParsingError) as err:
                 self.parser.parse_scripts(
-                    scripts=data, template_path=Path(), action_allow_to_terminate=False, mode="action"
+                    scripts=data,
+                    template_path=Path(),
+                    propagate=ActionPropagate(is_terminatable=False, run_options=RunOptions()),
+                    mode="action",
                 )
 
             self.assertIn("name", err.exception.error)
@@ -311,7 +315,10 @@ class TestIncorrectFieldsV2(V2Implementation, _TestTemplate.ParserExtraFields):
 
         with self.assertRaises(BundleParsingError) as err:
             self.parser.parse_scripts(
-                scripts=data, template_path=Path(), action_allow_to_terminate=False, mode="action"
+                scripts=data,
+                template_path=Path(),
+                propagate=ActionPropagate(is_terminatable=False, run_options=RunOptions()),
+                mode="action",
             )
 
         self.assertIn("woo", err.exception.error)
@@ -343,7 +350,12 @@ class TestApplyConfig(TestCase):
             for mode in ("action", "wizard"):
                 with self.subTest(version):
                     with self.assertRaises(BundleParsingError):
-                        parser.parse_scripts(scripts, template_path=Path(), action_allow_to_terminate=False, mode=mode)
+                        parser.parse_scripts(
+                            scripts,
+                            template_path=Path(),
+                            propagate=ActionPropagate(is_terminatable=False, run_options=RunOptions()),
+                            mode=mode,
+                        )
 
     def test_no_error_on_key_duplicate(self):
         as_yaml = """
@@ -384,7 +396,10 @@ class TestApplyConfig(TestCase):
             for mode in ("action", "wizard"):
                 with self.subTest(version):
                     parsed = parser.parse_scripts(
-                        scripts, template_path=Path(), action_allow_to_terminate=False, mode=mode
+                        scripts,
+                        template_path=Path(),
+                        propagate=ActionPropagate(is_terminatable=False, run_options=RunOptions()),
+                        mode=mode,
                     )
                     results.append((version, mode, parsed))
 
@@ -421,7 +436,10 @@ class TestServiceManage(TestCase):
             for mode in ("action", "wizard"):
                 with self.subTest(f"{version}-{mode}"):
                     parsed = parser.parse_scripts(
-                        scripts, template_path=Path(), action_allow_to_terminate=False, mode=mode
+                        scripts,
+                        template_path=Path(),
+                        propagate=ActionPropagate(is_terminatable=False, run_options=RunOptions()),
+                        mode=mode,
                     )
                     results.append((version, mode, parsed))
 
@@ -436,7 +454,12 @@ class TestServiceManage(TestCase):
         for version, parser in get_parsers():
             with self.subTest(version):
                 with self.assertRaises(BundleParsingError, msg="'service_manage'"):
-                    parser.parse_scripts(scripts, template_path=Path(), action_allow_to_terminate=False, mode="upgrade")
+                    parser.parse_scripts(
+                        scripts,
+                        template_path=Path(),
+                        propagate=ActionPropagate(is_terminatable=False, run_options=RunOptions()),
+                        mode="upgrade",
+                    )
 
     def test_duplicate_services_fail(self):
         as_yaml = """
@@ -454,7 +477,12 @@ class TestServiceManage(TestCase):
         for version, parser in get_parsers():
             with self.subTest(version):
                 with self.assertRaises(BundleParsingError, msg="Duplicate service"):
-                    parser.parse_scripts(scripts, template_path=Path(), action_allow_to_terminate=False, mode="action")
+                    parser.parse_scripts(
+                        scripts,
+                        template_path=Path(),
+                        propagate=ActionPropagate(is_terminatable=False, run_options=RunOptions()),
+                        mode="action",
+                    )
 
     def test_unsupported_operation_fail(self):
         as_yaml = """
@@ -471,7 +499,12 @@ class TestServiceManage(TestCase):
         for version, parser in get_parsers():
             with self.subTest(version):
                 with self.assertRaises(BundleParsingError, msg="'add'"):
-                    parser.parse_scripts(scripts, template_path=Path(), action_allow_to_terminate=False, mode="action")
+                    parser.parse_scripts(
+                        scripts,
+                        template_path=Path(),
+                        propagate=ActionPropagate(is_terminatable=False, run_options=RunOptions()),
+                        mode="action",
+                    )
 
     def test_empty_services_fail(self):
         as_yaml = """
@@ -487,7 +520,12 @@ class TestServiceManage(TestCase):
         for version, parser in get_parsers():
             with self.subTest(version):
                 with self.assertRaises(BundleParsingError):
-                    parser.parse_scripts(scripts, template_path=Path(), action_allow_to_terminate=False, mode="action")
+                    parser.parse_scripts(
+                        scripts,
+                        template_path=Path(),
+                        propagate=ActionPropagate(is_terminatable=False, run_options=RunOptions()),
+                        mode="action",
+                    )
 
     def test_adcm_8330_no_field_conflict(self):
         as_yaml = """
@@ -504,7 +542,10 @@ class TestServiceManage(TestCase):
         for version, parser in get_parsers():
             with self.subTest(version):
                 result = parser.parse_scripts(
-                    scripts, template_path=Path(), action_allow_to_terminate=False, mode="action"
+                    scripts,
+                    template_path=Path(),
+                    propagate=ActionPropagate(is_terminatable=False, run_options=RunOptions()),
+                    mode="action",
                 )
                 script_spec = result.scripts["/0-lookalike_ansible"]
                 params = script_spec.script.params
@@ -520,7 +561,10 @@ class TestScriptsConversion(TestCase):
     def parse(self, as_yaml: str) -> JobSpecV1:
         _, parser = get_parsers()[-1]
         return parser.parse_scripts(
-            yaml.safe_load(as_yaml), template_path=Path(), action_allow_to_terminate=False, mode="action"
+            yaml.safe_load(as_yaml),
+            template_path=Path(),
+            propagate=ActionPropagate(is_terminatable=False, run_options=RunOptions()),
+            mode="action",
         )
 
     def test_unset_ansible_params_spellings_are_equal(self):
@@ -650,7 +694,10 @@ class TestScriptsConversion(TestCase):
         """
 
         spec = parser.parse_scripts(
-            yaml.safe_load(as_yaml), template_path=Path(), action_allow_to_terminate=True, mode="upgrade"
+            yaml.safe_load(as_yaml),
+            template_path=Path(),
+            propagate=ActionPropagate(is_terminatable=True, run_options=RunOptions()),
+            mode="upgrade",
         )
 
         self.assertTrue(spec.scripts["/0-ansible"].details.terminatable)
@@ -708,7 +755,10 @@ class TestUpgradeScripts(TestCase):
                     # parsing error is what API reports as bundle definition error, it has to stay this way
                     with self.assertRaises(BundleParsingError) as err:
                         parser.parse_scripts(
-                            scripts, template_path=FILE_IN_ROOT, action_allow_to_terminate=False, mode="upgrade"
+                            scripts,
+                            template_path=FILE_IN_ROOT,
+                            propagate=ActionPropagate(is_terminatable=False, run_options=RunOptions()),
+                            mode="upgrade",
                         )
 
                     self.assertIn(message, err.exception.message)
@@ -752,7 +802,10 @@ class TestUpgradeScripts(TestCase):
             with self.subTest(version):
                 with self.assertRaises(BundleParsingError, msg="'bundle_revert'"):
                     parser.parse_scripts(
-                        raw, template_path=FILE_IN_ROOT, action_allow_to_terminate=False, mode="upgrade"
+                        raw,
+                        template_path=FILE_IN_ROOT,
+                        propagate=ActionPropagate(is_terminatable=False, run_options=RunOptions()),
+                        mode="upgrade",
                     )
 
 
@@ -871,7 +924,7 @@ class TestScriptsRendering(TestCase):
                 parser.parse_scripts(
                     [self.correct_config_apply_script],
                     template_path=FILE_IN_ROOT,
-                    action_allow_to_terminate=True,
+                    propagate=ActionPropagate(is_terminatable=False, run_options=RunOptions()),
                     mode="action",
                 )
 
@@ -880,7 +933,7 @@ class TestScriptsRendering(TestCase):
                     parser.parse_scripts(
                         [self.wrong_config_apply_script_value_missing],
                         template_path=FILE_IN_ROOT,
-                        action_allow_to_terminate=True,
+                        propagate=ActionPropagate(is_terminatable=False, run_options=RunOptions()),
                         mode="action",
                     )
 
@@ -895,7 +948,10 @@ class TestScriptsRendering(TestCase):
             with self.subTest(version):
                 with self.assertRaises(BundleParsingError) as err:
                     parser.parse_scripts(
-                        [data], template_path=FILE_IN_ROOT, action_allow_to_terminate=True, mode="wizard"
+                        [data],
+                        template_path=FILE_IN_ROOT,
+                        propagate=ActionPropagate(is_terminatable=False, run_options=RunOptions()),
+                        mode="wizard",
                     )
 
                 message = err.exception.message

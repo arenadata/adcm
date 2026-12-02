@@ -15,7 +15,7 @@ from functools import partial
 from typing import Any, Literal, Protocol, TypeAlias
 
 from core import config
-from core.action.types import JobSpecV1
+from core.action.types import JobSpecV1, RunOptions
 from core.bundle._types import BundleDefinitionKey, ContractVersionTag
 from core.templates import Template
 
@@ -107,6 +107,9 @@ class ActionDefinition:
     allow_to_terminate: bool = True
     allow_for_action_host_group: bool = False
     allow_in_maintenance_mode: bool = False
+
+    # For propagation in dynamic scripts
+    run_options: RunOptions = field(default_factory=RunOptions)
 
     # Availability
     available_at: ActionAvailability = field(

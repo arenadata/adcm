@@ -94,6 +94,24 @@ class ExecutionEnvironment:
     worker_id: int | str | None
 
 
+# Spec extra section start
+
+
+# placed here to be above `Task`
+@dataclass(slots=True)
+class InventoryRules:
+    # Format is almost `FullSpecKey` from `core.spec.types`, but may be without leading "/"
+    exclude: list[str] = field(default_factory=list)
+
+
+@dataclass(slots=True)
+class RunOptions:
+    inventory_rules: InventoryRules = field(default_factory=InventoryRules)
+
+
+# Spec extra section end
+
+
 class AssociatedProcess(BaseModel):
     # The process passed explicitly when launching the action.
     id: int
@@ -301,6 +319,12 @@ class Task(BaseModel):
     on_fail: StateChanges
 
     is_blocking: bool
+    # currently it's action's property,
+    # but for similarity with job we'll put it in here
+    is_termination_allowed: bool
+    # Set here for propagation to dynamic scripts later, similar to temination allowance.
+    # Think of renaming during unification in order to not conflict with run options during task launch.
+    run_options: RunOptions = Field(default_factory=RunOptions)
 
     description: str
 
@@ -389,6 +413,11 @@ class JobDetails:
     # explicitly by `_is_terminatable` during bundle parsing, so this default is a
     # test/fallback value rather than a production one.
     terminatable: bool = True
+    # Declared for all jobs as a container type, but see that internals of it are applicable
+    # only in specific cases, e.g. `inventory_rules` for ansible jobs.
+    # Putting it in here due to type itself being generic/extensible
+    # + from-task propagation rule.
+    run_options: RunOptions = field(default_factory=RunOptions)
 
 
 # script by type
