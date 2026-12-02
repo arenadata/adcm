@@ -14,8 +14,10 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
+from enum import Enum
+from functools import partial
 from operator import attrgetter, itemgetter
-from typing import Literal, NewType
+from typing import NewType, cast
 import logging
 
 from celery import Celery
@@ -42,13 +44,6 @@ CeleryMonitorTrustGap = NewType("CeleryMonitorTrustGap", timedelta)
 
 
 @dataclass(frozen=True, slots=True)
-class UntrackedJob:
-    id: JobID
-    since: datetime
-    status: ExecutionStatus
-
-
-@dataclass(frozen=True, slots=True)
 class MessageIndex:
     celery_task_ids: frozenset[str]
     adcm_job_ids: frozenset[JobID]
@@ -57,6 +52,40 @@ class MessageIndex:
         return job.id in self.adcm_job_ids or (
             job.worker.worker_id is not None and job.worker.worker_id in self.celery_task_ids
         )
+
+
+class TaskState(int, Enum):
+    """
+    Result of analysis of task liveness
+    """
+
+    TASK_ON_WORKER = 21
+    TASK_IN_QUEUE = 20
+    JOBS_ON_WORKER = 11
+    JOBS_IN_QUEUE = 10
+    NOTHING_ALIVE = 0
+
+
+@dataclass(slots=True)
+class TaskStateReport:
+    created_at: datetime = field(compare=False, default_factory=partial(datetime.now, tz=timezone.utc))
+    state: TaskState = TaskState.NOTHING_ALIVE
+    sus: dict[JobID, ExecutionStatus] = field(default_factory=dict)
+
+    def bump_state(self, candidate: TaskState) -> None:
+        """Set status if it's greater than current one"""
+        if candidate > self.state:
+            self.state = candidate
+
+
+class CeleryTaskQueuer(TaskQueuer):
+    env = TaskRunnerEnvironment.CELERY
+
+    def queue(self, task_id: TaskID) -> WorkerInfo:
+        # disabled during jobs.scheduler/integrations.celery move, code wasn't pyright-checked before, must be reviewed
+        result = run_scheduled_task.delay(task_id=task_id)  # pyright: ignore[reportCallIssue]
+
+        return WorkerInfo(environment=self.env, worker_id=result.id)
 
 
 @dataclass(slots=True)
@@ -94,41 +123,144 @@ class CeleryTerminator(Terminator):
         )
 
 
+def detect_task_state(
+    task: TaskShortInfo,
+    jobs: list[JobShortInfo],
+    celery_ids_from_workers: set[str],
+    message_index: MessageIndex,
+) -> TaskStateReport:
+    report = TaskStateReport()
+
+    # No short-circuiting in here mostly for easier analysis if something will go wrong later.
+    # Now I expect that no job will be in running/"queued" state, so nothing to suspect.
+    task_celery_id = task.worker.worker_id
+    if task_celery_id in celery_ids_from_workers:
+        report.bump_state(TaskState.TASK_ON_WORKER)
+
+    if task_celery_id in message_index.celery_task_ids:
+        report.bump_state(TaskState.TASK_IN_QUEUE)
+
+    for job in jobs:
+        if job.status not in UNFINISHED_STATUSES:
+            continue
+
+        if job.worker.worker_id in celery_ids_from_workers:
+            report.bump_state(TaskState.JOBS_ON_WORKER)
+        elif message_index.has_message_for_job(job):
+            report.bump_state(TaskState.JOBS_IN_QUEUE)
+        elif job.status != ExecutionStatus.CREATED:
+            # Ignoring "simply" CREATED for now, but there are two notable cases:
+            # 1. Celery has taken job into work, but failed to update status -> "ghost" job ignored in monitoring.
+            # 2. Listing all created outside queue/inspect as suspicious may be used for detecting stale jobs,
+            #    but I see no difference in it from non listing it at all for now.
+            report.sus[job.id] = job.status
+
+    return report
+
+
+def calculate_liveness_status(
+    current: TaskStateReport,
+    previous: TaskStateReport | None,
+    trust_gap: timedelta,
+) -> tuple[TaskLivenessStatus, TaskStateReport]:
+    """
+    Determine if task can be considered alive based on current and previous reports.
+    Returns liveness status and report to give to next iteration's call to this function.
+    """
+    time_since_previous_report: timedelta = (
+        current.created_at - previous.created_at if previous else timedelta(seconds=0)
+    )
+    trust_gap_exceeded = time_since_previous_report >= trust_gap
+
+    match current.state:
+        case TaskState.TASK_ON_WORKER | TaskState.TASK_IN_QUEUE:
+            return TaskLivenessStatus.ALIVE, current
+
+        case TaskState.JOBS_ON_WORKER:
+            return TaskLivenessStatus.ALIVE, current
+
+        case TaskState.JOBS_IN_QUEUE:
+            if previous != current:
+                # Something's changed, need to wait more
+                return TaskLivenessStatus.ALIVE, current
+
+            # `previous` is not `None` at this point, since `None` != any current report.
+            previous = cast(TaskStateReport, previous)
+
+            if trust_gap_exceeded:
+                # Since nothing has changed, need to see if task is on "waiting" list or all running are dead
+                suspicious_non_created = {
+                    job_id for job_id, status in previous.sus.items() if status != ExecutionStatus.CREATED
+                }
+                if suspicious_non_created:
+                    # Stuck found, all possibly running stayed in dead above trust gap,
+                    # no need to wait for queued ones to start.
+                    # `previous` is not `None` at this point, since `None` != any current report.
+                    return TaskLivenessStatus.DEAD, previous
+
+                # When all jobs are in queue, it is difficult to determine if task is just waiting or stuck dead,
+                # so it's up to user to act on it for now
+                # (thou some cases may be covered with worker liveness analysis).
+                return TaskLivenessStatus.UNKNOWN, previous
+
+            return TaskLivenessStatus.ALIVE, previous
+
+        case TaskState.NOTHING_ALIVE:
+            if previous != current:
+                # Something's changed, need to wait more
+                return TaskLivenessStatus.ALIVE, current
+
+            # `previous` is not `None` at this point, since `None` != any current report.
+            previous = cast(TaskStateReport, previous)
+
+            if trust_gap_exceeded:
+                # Nothing's alive/changed during trust gap => consider dead.
+                return TaskLivenessStatus.DEAD, previous
+
+            return TaskLivenessStatus.UNKNOWN, previous
+
+
 @dataclass(slots=True)
 class CeleryTaskMonitor(TaskMonitor):
     celery: Celery
     job_repo: JobRepoI
     trust_gap: CeleryMonitorTrustGap
-    task_interruption_mode: Literal["any_job_lost", "all_jobs_lost"] = "all_jobs_lost"
-    unknown_state_tasks: dict[TaskID, list[UntrackedJob]] = field(default_factory=dict, init=False, repr=False)
+    reports_watchlist: dict[TaskID, TaskStateReport] = field(default_factory=dict, init=False, repr=False)
 
     def analyze_liveness(self, tasks: Iterable[TaskShortInfo]) -> LivenessReport:
         messages = retrieve_message_index()
-        celery_inspect = self.celery.control.inspect()
-        known_celery_task_ids = self.retrieve_known_celery_task_ids(celery_inspect)
-        monitor_logger.debug("Known celery task ids: %s", known_celery_task_ids)
+        known_celery_task_ids = self.retrieve_known_celery_task_ids()
         # requesting jobs after celery inspect, because celery registeres task id before it appears in database
         tasks_with_jobs = self.retrieve_jobs_for_tasks(tasks)
+
+        monitor_logger.debug("Known celery task ids: %s", known_celery_task_ids)
 
         current_task_ids = {task.id for task, _ in tasks_with_jobs}
         # Drop saved UNKNOWN snapshots for tasks no longer included in this pass,
         # e.g. tasks that finished or became BROKEN and left the QUEUED/RUNNING/TERMINATING selection.
-        for task_id in self.unknown_state_tasks.keys() - current_task_ids:
-            self.clear_unknown_task(task_id)
+        for task_id in self.reports_watchlist.keys() - current_task_ids:
+            self.reports_watchlist.pop(task_id, None)
 
         result = defaultdict(list)
-        for entry in tasks_with_jobs:
-            status = self.get_liveness_status(
-                task_with_jobs=entry,
-                celery_task_ids=known_celery_task_ids,
-                messages=messages,
+        for task, jobs in tasks_with_jobs:
+            report = detect_task_state(
+                task=task, jobs=jobs, celery_ids_from_workers=known_celery_task_ids, message_index=messages
             )
-            result[status].append(entry[0])
-        monitor_logger.debug("Liveness check result: %s", result)
+
+            liveness_status, report_to_store = calculate_liveness_status(
+                current=report, previous=self.reports_watchlist.get(task.id), trust_gap=self.trust_gap
+            )
+
+            self.reports_watchlist[task.id] = report_to_store
+
+            result[liveness_status].append(task)
+
+        monitor_logger.debug("Liveness check resul: %s", result)
 
         return result
 
-    def retrieve_known_celery_task_ids(self, celery_inspect) -> set[str]:
+    def retrieve_known_celery_task_ids(self) -> set[str]:
+        celery_inspect = self.celery.control.inspect()
         reserved_celery_tasks = celery_inspect.reserved() or {}
         scheduled_celery_tasks = celery_inspect.scheduled() or {}
         active_celery_tasks = celery_inspect.active() or {}
@@ -155,85 +287,6 @@ class CeleryTaskMonitor(TaskMonitor):
             jobs_per_task[job.task_id].append(job)
 
         return tuple((task, jobs_per_task.get(task.id, [])) for task in tasks_to_analyze)
-
-    def get_liveness_status(
-        self,
-        task_with_jobs: tuple[TaskShortInfo, list[JobShortInfo]],
-        celery_task_ids: set[str],
-        messages: MessageIndex,
-    ) -> TaskLivenessStatus:
-        task, jobs = task_with_jobs
-
-        tracked_jobs, problem_jobs = self._get_analyzed_jobs(
-            jobs_to_check=jobs,
-            celery_task_ids=celery_task_ids,
-            messages=messages,
-        )
-
-        if not problem_jobs or (self.task_interruption_mode == "all_jobs_lost" and tracked_jobs):
-            self.clear_unknown_task(task.id)
-            return TaskLivenessStatus.ALIVE
-
-        now = datetime.now(tz=timezone.utc)
-        previous_jobs = {job.id: job for job in self.unknown_state_tasks.get(task.id, [])}
-        problem_jobs_statuses = {job.id: job.status for job in jobs if job.id in problem_jobs}
-        # Keep a job's timer only while it remains untracked with the same ADCM status.
-        untracked_jobs = []
-        for job_id, status in problem_jobs_statuses.items():
-            previous_job = previous_jobs.get(job_id)
-            if previous_job is not None and previous_job.status == status:
-                untracked_jobs.append(previous_job)
-            else:
-                untracked_jobs.append(UntrackedJob(id=job_id, since=now, status=status))
-        self.unknown_state_tasks[task.id] = untracked_jobs
-
-        expired_jobs = [job.id for job in untracked_jobs if now - job.since >= self.trust_gap]
-        if expired_jobs:
-            monitor_logger.warning("ADCM task %s exceeded UNKNOWN trust gap; problem jobs: %s", task.id, expired_jobs)
-            return TaskLivenessStatus.DEAD
-
-        return TaskLivenessStatus.UNKNOWN
-
-    def _get_analyzed_jobs(
-        self,
-        *,
-        jobs_to_check: Iterable[JobShortInfo],
-        celery_task_ids: set[str],
-        messages: MessageIndex,
-    ) -> tuple[set[JobID], set[JobID]]:
-        """Find tracked and untracked jobs."""
-        tracked_jobs: set[JobID] = set()
-        untracked_jobs: set[JobID] = set()
-        for job in jobs_to_check:
-            if job.status not in UNFINISHED_STATUSES:
-                continue
-
-            is_tracked = (
-                job.worker.worker_id is not None and job.worker.worker_id in celery_task_ids
-            ) or messages.has_message_for_job(job)
-            if is_tracked:
-                tracked_jobs.add(job.id)
-                continue
-
-            is_submitted = job.status != ExecutionStatus.CREATED or job.worker.worker_id is not None
-            if is_submitted:
-                untracked_jobs.add(job.id)
-
-        return tracked_jobs, untracked_jobs
-
-    def clear_unknown_task(self, task_id: TaskID) -> None:
-        """Remove a task from UNKNOWN tracking."""
-        self.unknown_state_tasks.pop(task_id, None)
-
-
-class CeleryTaskQueuer(TaskQueuer):
-    env = TaskRunnerEnvironment.CELERY
-
-    def queue(self, task_id: TaskID) -> WorkerInfo:
-        # disabled during jobs.scheduler/integrations.celery move, code wasn't pyright-checked before, must be reviewed
-        result = run_scheduled_task.delay(task_id=task_id)  # pyright: ignore[reportCallIssue]
-
-        return WorkerInfo(environment=self.env, worker_id=result.id)
 
 
 def retrieve_message_index() -> MessageIndex:
