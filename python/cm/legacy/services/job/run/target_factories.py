@@ -23,6 +23,8 @@ from core.action.types import (
     AnsibleScript,
     ConfigApplyScript,
     HcApplyScript,
+    HostGroupManageScript,
+    HostManageScript,
     InternalScript,
     JobShortInfo,
     PythonScript,
@@ -43,6 +45,8 @@ from use_cases.internal_scripts.bundle_revert import BundleRevertInternalScript
 from use_cases.internal_scripts.bundle_switch import BundleSwitchInternalScript
 from use_cases.internal_scripts.config_apply import ConfigApplyInternalScript
 from use_cases.internal_scripts.hc_apply import HcApplyInternalScript
+from use_cases.internal_scripts.host_group_manage import HostGroupManageInternalScript
+from use_cases.internal_scripts.host_manage import HostManageInternalScript
 from use_cases.internal_scripts.service_manage import ServiceManageInternalScript
 
 from cm.legacy.services.cluster import retrieve_cluster_topology
@@ -131,6 +135,8 @@ class InternalTargetBuilder:
     config_apply: ConfigApplyInternalScript
     service_manage: ServiceManageInternalScript
     before_upgrade_clean: BeforeUpgradeCleanInternalScript
+    host_manage: HostManageInternalScript
+    host_group_manage: HostGroupManageInternalScript
 
     def __call__(
         self, script: InternalScript, task: Task, job: JobShortInfo, configuration: ExternalSettings
@@ -150,6 +156,10 @@ class InternalTargetBuilder:
                 script_func = self.config_apply
             case ServiceManageScript() as script_:
                 script_func = self.service_manage
+            case HostManageScript() as script_:
+                script_func = self.host_manage
+            case HostGroupManageScript() as script_:
+                script_func = self.host_group_manage
             case _:
                 message = f"Unknown internal script {script.path}, can't build runner for it"
                 raise NotImplementedError(message)
@@ -221,7 +231,10 @@ def prepare_ansible_inventory(
 ) -> dict[str, Any]:
     delta, process_context, process_mapping_delta = None, None, {}
 
-    if task.action.hc_acl:
+    # an action with `hc_acl` launches with its mapping delta stored on the task, and a
+    # script (`host_manage`) may write a delta of its own afterwards - either way the delta
+    # is what puts the `.add`/`.remove` groups into this inventory for the job after this one
+    if task.hostcomponent.mapping_delta is not None:
         delta = task.hostcomponent.mapping_delta
 
     if task.action_process and topology:
