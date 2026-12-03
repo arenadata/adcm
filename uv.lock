@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.10, <3.13"
 resolution-markers = [
     "python_full_version >= '3.11'",
@@ -10,7 +10,6 @@ resolution-markers = [
 name = "adcm"
 version = "2.0.0"
 source = { virtual = "." }
-default-groups = ["adcm-api", "ansible"]
 
 [package.dev-dependencies]
 adcm-api = [
@@ -31,7 +30,6 @@ adcm-api = [
     { name = "drf-spectacular", extra = ["sidecar"] },
     { name = "hvac" },
     { name = "jinja2" },
-    { name = "oauthlib" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pyasn1" },
     { name = "pydantic" },
@@ -41,8 +39,6 @@ adcm-api = [
     { name = "pyyaml" },
     { name = "ruyaml" },
     { name = "setuptools" },
-    { name = "social-auth-app-django" },
-    { name = "social-auth-core" },
     { name = "sqlalchemy" },
     { name = "sqlparse" },
     { name = "urllib3" },
@@ -56,7 +52,6 @@ adcm-plugins = [
     { name = "django-guardian" },
     { name = "hvac" },
     { name = "jinja2" },
-    { name = "oauthlib" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pyasn1" },
     { name = "pydantic" },
@@ -65,8 +60,6 @@ adcm-plugins = [
     { name = "python-gnupg" },
     { name = "pyyaml" },
     { name = "ruyaml" },
-    { name = "social-auth-app-django" },
-    { name = "social-auth-core" },
     { name = "sqlparse" },
     { name = "tzdata" },
     { name = "urllib3" },
@@ -87,7 +80,6 @@ common = [
     { name = "django-guardian" },
     { name = "hvac" },
     { name = "jinja2" },
-    { name = "oauthlib" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pyasn1" },
     { name = "pydantic" },
@@ -96,8 +88,6 @@ common = [
     { name = "python-gnupg" },
     { name = "pyyaml" },
     { name = "ruyaml" },
-    { name = "social-auth-app-django" },
-    { name = "social-auth-core" },
     { name = "sqlparse" },
     { name = "urllib3" },
 ]
@@ -147,7 +137,6 @@ adcm-api = [
     { name = "drf-spectacular", extras = ["sidecar"], specifier = ">=0.28.0,<0.29" },
     { name = "hvac", specifier = ">=2.3.0,<3" },
     { name = "jinja2", specifier = ">=3.1.6,<4" },
-    { name = "oauthlib", specifier = ">=4.0.1" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2.10,<4" },
     { name = "pyasn1", specifier = ">=0.6.5" },
     { name = "pydantic", specifier = ">=2.11.7,<3" },
@@ -157,8 +146,6 @@ adcm-api = [
     { name = "pyyaml", specifier = ">=6.0.3,<7" },
     { name = "ruyaml", specifier = ">=0.91.0,<0.92" },
     { name = "setuptools", specifier = ">=84.0" },
-    { name = "social-auth-app-django", specifier = ">=7.0.0,<8.0.0" },
-    { name = "social-auth-core", specifier = ">=6.2.0,<7.0.0" },
     { name = "sqlalchemy", specifier = ">=2.0,<3" },
     { name = "sqlparse", specifier = ">=0.6.0" },
     { name = "urllib3", specifier = ">=2.8.0" },
@@ -172,7 +159,6 @@ adcm-plugins = [
     { name = "django-guardian", specifier = ">=3.1.3,<4" },
     { name = "hvac", specifier = ">=2.3.0,<3" },
     { name = "jinja2", specifier = ">=3.1.6,<4" },
-    { name = "oauthlib", specifier = ">=4.0.1" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2.10,<4" },
     { name = "pyasn1", specifier = ">=0.6.5" },
     { name = "pydantic", specifier = ">=2.11.7,<3" },
@@ -181,8 +167,6 @@ adcm-plugins = [
     { name = "python-gnupg", specifier = ">=0.5.5,<0.6" },
     { name = "pyyaml", specifier = ">=6.0.3,<7" },
     { name = "ruyaml", specifier = ">=0.91.0,<0.92" },
-    { name = "social-auth-app-django", specifier = ">=7.0.0,<8.0.0" },
-    { name = "social-auth-core", specifier = ">=6.2.0,<7.0.0" },
     { name = "sqlparse", specifier = ">=0.6.0" },
     { name = "tzdata", specifier = ">=2026.2,<2027" },
     { name = "urllib3", specifier = ">=2.8.0" },
@@ -201,7 +185,6 @@ common = [
     { name = "django-guardian", specifier = ">=3.1.3,<4" },
     { name = "hvac", specifier = ">=2.3.0,<3" },
     { name = "jinja2", specifier = ">=3.1.6,<4" },
-    { name = "oauthlib", specifier = ">=4.0.1" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2.10,<4" },
     { name = "pyasn1", specifier = ">=0.6.5" },
     { name = "pydantic", specifier = ">=2.11.7,<3" },
@@ -210,8 +193,6 @@ common = [
     { name = "python-gnupg", specifier = ">=0.5.5,<0.6" },
     { name = "pyyaml", specifier = ">=6.0.3,<7" },
     { name = "ruyaml", specifier = ">=0.91.0,<0.92" },
-    { name = "social-auth-app-django", specifier = ">=7.0.0,<8.0.0" },
-    { name = "social-auth-core", specifier = ">=6.2.0,<7.0.0" },
     { name = "sqlparse", specifier = ">=0.6.0" },
     { name = "urllib3", specifier = ">=2.8.0" },
 ]
@@ -571,15 +552,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/b6/b1/d9121a717e0f893c64bd6ca7702614778d7df2a5c309128a002421788516/cryptography-50.0.2-pp311-pypy311_pp73-manylinux_2_34_x86_64.whl", hash = "sha256:1ba34f04897fcdaa73f74145c25f3ec146fbd56593853e88adc2e811303c5f42", size = 4726322, upload-time = "2026-09-30T15:29:54.263Z" },
     { url = "https://files.pythonhosted.org/packages/36/8b/e6d153808bf353e152abd2fd4d8f09670d956ac78379ac46e60d7efbf04c/cryptography-50.0.2-pp311-pypy311_pp80-macosx_11_0_arm64.whl", hash = "sha256:3dc4fd8058cea1644971207d530e1a03a184a805ffc8ebdddf0599d78a331b81", size = 3873097, upload-time = "2026-09-30T15:29:56.097Z" },
     { url = "https://files.pythonhosted.org/packages/ca/1d/1271f287ff7170ddafc2aad36260c4eec20ccd2fea70f38455e9d56d427b/cryptography-50.0.2-pp311-pypy311_pp80-win_amd64.whl", hash = "sha256:7b75de3c8b3be1cdb1052747c929440c3eea46c1bc2cb8a6e3a48388e9b7b452", size = 3805376, upload-time = "2026-09-30T15:29:58.729Z" },
-]
-
-[[package]]
-name = "defusedxml"
-version = "0.7.1"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/0f/d5/c66da9b79e5bdb124974bfe172b4daf3c984ebd9c2a06e2b8a4dc7331c72/defusedxml-0.7.1.tar.gz", hash = "sha256:1bb3032db185915b62d7c6209c5a8792be6a32ab2fedacc84e01b52c51aa3e69", size = 75520, upload-time = "2021-03-08T10:59:26.269Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/07/6c/aa3f2f849e01cb6a001cd8554a88d4c77c5c1a31c95bdf1cf9301e6d9ef4/defusedxml-0.7.1-py2.py3-none-any.whl", hash = "sha256:a352e7e428770286cc899e2542b6cdaedb2b4953ff269a210103ec58f6198a61", size = 25604, upload-time = "2021-03-08T10:59:24.45Z" },
 ]
 
 [[package]]
@@ -1154,15 +1126,6 @@ wheels = [
 ]
 
 [[package]]
-name = "oauthlib"
-version = "4.0.1"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/33/17/2bb072de0b990303c985f26869fd47bb179024a051f47e7f9d208eb92f8e/oauthlib-4.0.1.tar.gz", hash = "sha256:3d73febdb6faa00f277c81fb04be7b7586fb96fc3b7f0b9c772dada69a25ede7", size = 191219, upload-time = "2026-10-31T09:52:58.008Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/df/ef/3b8adde1b32a6f540758bff734d3442c621734c83708e5f02b0ba2f43b84/oauthlib-4.0.1-py3-none-any.whl", hash = "sha256:498a298876e996301950a5b053d12c31628bb7b895db03666430c69ce182eb61", size = 161934, upload-time = "2026-10-31T09:52:56.206Z" },
-]
-
-[[package]]
 name = "packaging"
 version = "26.2"
 source = { registry = "https://pypi.org/simple" }
@@ -1417,11 +1380,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/50/ca/44de4e75f8aadc457f0634be3b542815078ded46dca30efb960edeecad6e/pyjwt-2.15.1-py3-none-any.whl", hash = "sha256:42d59d631f7768a1028a64c7ff581a9bf7519804daf91fc5b6c56e30eec5e193", size = 33860, upload-time = "2026-09-28T18:40:41.429Z" },
 ]
 
-[package.optional-dependencies]
-crypto = [
-    { name = "cryptography" },
-]
-
 [[package]]
 name = "pyright"
 version = "1.1.414"
@@ -1489,18 +1447,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/b2/f4/60edeb794bbc9ed0ff2149bbaeec605f3ed331766459d195832ecbd0ba2d/python_ldap-3.4.7.tar.gz", hash = "sha256:bacd9fb680d20263d8570ade1cf234d90d281149a8beb4f079dd8f33f7613dc8", size = 387477, upload-time = "2026-05-20T13:41:04.358Z" }
 
 [[package]]
-name = "python3-openid"
-version = "3.2.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "defusedxml" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/5f/4a/29feb8da6c44f77007dcd29518fea73a3d5653ee02a587ae1f17f1f5ddb5/python3-openid-3.2.0.tar.gz", hash = "sha256:33fbf6928f401e0b790151ed2b5290b02545e8775f982485205a066f874aaeaf", size = 305600, upload-time = "2020-06-29T12:15:49.026Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/e0/a5/c6ba13860bdf5525f1ab01e01cc667578d6f1efc8a1dba355700fb04c29b/python3_openid-3.2.0-py3-none-any.whl", hash = "sha256:6626f771e0417486701e0b4daff762e7212e820ca5b29fcc0d05f6f8736dfa6b", size = 133681, upload-time = "2020-06-29T12:15:47.502Z" },
-]
-
-[[package]]
 name = "pyyaml"
 version = "6.0.3"
 source = { registry = "https://pypi.org/simple" }
@@ -1564,19 +1510,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/ac/c3/e2a2b89f2d3e2179abd6d00ebd70bff6273f37fb3e0cc209f48b39d00cbf/requests-2.34.2.tar.gz", hash = "sha256:f288924cae4e29463698d6d60bc6a4da69c89185ad1e0bcc4104f584e960b9ed", size = 142856, upload-time = "2026-05-14T19:25:27.735Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl", hash = "sha256:2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0", size = 73075, upload-time = "2026-05-14T19:25:26.443Z" },
-]
-
-[[package]]
-name = "requests-oauthlib"
-version = "2.0.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "oauthlib" },
-    { name = "requests" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/42/f2/05f29bc3913aea15eb670be136045bf5c5bbf4b99ecb839da9b422bb2c85/requests-oauthlib-2.0.0.tar.gz", hash = "sha256:b3dffaebd884d8cd778494369603a9e7b58d29111bf6b41bdc2dcd87203af4e9", size = 55650, upload-time = "2024-03-22T20:32:29.939Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/3b/5d/63d4ae3b9daea098d5d6f5da83984853c1bbacd5dc826764b249fe119d24/requests_oauthlib-2.0.0-py2.py3-none-any.whl", hash = "sha256:7dd8a5c40426b779b0868c404bdef9768deccf22749cde15852df527e6269b36", size = 24179, upload-time = "2024-03-22T20:32:28.055Z" },
 ]
 
 [[package]]
@@ -1775,38 +1708,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/94/e7/b2c673351809dca68a0e064b6af791aa332cf192da575fd474ed7d6f16a2/six-1.17.0.tar.gz", hash = "sha256:ff70335d468e7eb6ec65b95b99d3a2836546063f63acc5171de367e834932a81", size = 34031, upload-time = "2024-12-04T17:35:28.174Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/b7/ce/149a00dd41f10bc29e5921b496af8b574d8413afcd5e30dfa0ed46c2cc5e/six-1.17.0-py2.py3-none-any.whl", hash = "sha256:4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274", size = 11050, upload-time = "2024-12-04T17:35:26.475Z" },
-]
-
-[[package]]
-name = "social-auth-app-django"
-version = "7.2.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "asgiref" },
-    { name = "django" },
-    { name = "social-auth-core" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/ec/b5/32f7e96f7ab0fbb0e75d202b9d2af6666b3fae2abc8428db7b5ad9ba9b7e/social_auth_app_django-7.2.0.tar.gz", hash = "sha256:f0f647e1d96925cb0e368951266b36f4b9fcb8d4b36456a08ed6b54ad8a70785", size = 91023, upload-time = "2026-10-20T13:26:34.92Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/bb/68/e31ab96c7750ab1d8706b09411d55562da9e87e200fa845f7cd014745872/social_auth_app_django-7.2.0-py3-none-any.whl", hash = "sha256:b91db5f116590c35160c1277ff1a5da8839eef682a2e9067c1c02bb1e47c2e1d", size = 51224, upload-time = "2026-10-20T13:26:33.496Z" },
-]
-
-[[package]]
-name = "social-auth-core"
-version = "6.2.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "cryptography" },
-    { name = "defusedxml" },
-    { name = "oauthlib" },
-    { name = "pyjwt", extra = ["crypto"] },
-    { name = "python3-openid" },
-    { name = "requests" },
-    { name = "requests-oauthlib" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/72/fc/c0545b9a6a8bed1fec5eb1195999b278f5345c7f1b09ef835b0886092ea0/social_auth_core-6.2.0.tar.gz", hash = "sha256:93daa49e5cb11e7ac06838690679fc6e2901d9add2ba8316651ee19aca26a340", size = 474536, upload-time = "2026-10-20T13:15:02.045Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/0f/0c/413127509bc8fbe5dace05ebc09c692096f152ecde65210152b680d8ffd7/social_auth_core-6.2.0-py3-none-any.whl", hash = "sha256:385771345372b9e87b448fe23b1ca4909fcbb0b752d1206600ab3c18342cd321", size = 308148, upload-time = "2026-10-20T13:15:00.267Z" },
 ]
 
 [[package]]
