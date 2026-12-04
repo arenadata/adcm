@@ -33,12 +33,13 @@ common = [
     "python-gnupg>=0.5.5,<0.6",
     "pyyaml>=6.0.3,<7",
     "ruyaml>=0.91.0,<0.92",
-    "social-auth-app-django>=5.5.1,<6",
     # transitive secure
     "sqlparse>=0.6.0",  # ADCM-8451
-    "pyasn1>=0.6.4",  # ADCM-8451
+    "pyasn1>=0.6.5",  # ADCM-8451 -> ADCM-8631
     "cryptography>=50.0.2",  # ADCM-8451
     "pyjwt>=2.15.1",  # ADCM-8451
+    "certifi>=v2026.11.20",  # ADCM-8631
+    "urllib3>=v2.8.0",  # ADCM-8631
 ]
 ansible = [
     "ansible-core==2.16.4",
