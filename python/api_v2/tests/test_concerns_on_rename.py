@@ -11,14 +11,15 @@
 # limitations under the License.
 
 from cm.converters import orm_object_to_core_descriptor, orm_object_to_core_type
-from cm.impl.job.repo import _get_selector_for_core_object
-from cm.legacy.services.concern.flags import BuiltInFlag, ConcernFlag, raise_flag, raise_flag_for_process
+from cm.impl.object.repo import ObjectRepo
+from cm.legacy.services.concern.flags import raise_flag, raise_flag_for_process
 from cm.models import Action, ADCMEntity, Cluster, ConcernCause, ConcernItem, ConcernType, Host, JobLog, TaskLog
 from cm.tests.scripts import build_plan, build_script_spec
 from core.action import ScriptType
 from core.action.job import JobRepoI, JobShortFilter
 from core.action.operations import to_rich_job
 from core.concern.repo import ConcernRepoI
+from core.concern.types import BuiltInFlag, ConcernFlag
 from core.scenarios.concern import ConcernScenarios
 from core.types import ADCMCoreType, CoreObjectDescriptor, Descriptor
 from django.utils import timezone
@@ -117,7 +118,7 @@ class TestConcernsOnRename(GenericTestCase):
             object_type=owner.content_type,
             owner_id=owner.pk,
             owner_type=owner_descriptor.type.value,
-            selector=_get_selector_for_core_object(target=owner_descriptor, owner=owner_descriptor),
+            selector=ObjectRepo().build_selector(targets=(owner_descriptor,), owner=owner_descriptor)[owner_descriptor],
             status="running",
             verbose=False,
             is_blocking=blocking,

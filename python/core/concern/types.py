@@ -72,3 +72,19 @@ class ConcernInfo:
     blocking: bool
     cause: ConcernCause | None
     owner: CoreObjectDescriptor
+
+
+@dataclass(slots=True, frozen=True)
+class ConcernFlag:
+    name: str
+    message: str
+    cause: ConcernCause | None = None
+
+
+class BuiltInFlag(Enum):
+    ADCM_OUTDATED_CONFIG = ConcernFlag(
+        name="adcm_outdated_config", message="outdated config", cause=ConcernCause.CONFIG
+    )
+    ACTION_PROCESS_RUNNING = ConcernFlag(
+        name="action_process_running", message="configuring process ${target}", cause=ConcernCause.CONFIGURING_PROCESS
+    )

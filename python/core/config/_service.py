@@ -24,6 +24,7 @@ from core.config._pattern_validators import PossiblyEncryptedPatternValidator
 from core.config._repo import ConfigRepoI, ObjectWithoutConfigError
 from core.config._secrets import AnsibleSecrets
 from core.config._types import (
+    Change,
     ChangeRequest,
     ConfigOwner,
     Configuration,
@@ -70,6 +71,7 @@ T = TypeVar("T")
 @dataclass(slots=True)
 class NewConfigurationResult:
     encrypted_config: Configuration
+    changes: list[Change]
     has_changed: bool
 
 
@@ -335,6 +337,7 @@ class ConfigService:
 
         return NewConfigurationResult(
             encrypted_config=Configuration(values=encrypted_values, attributes=new.attributes),
+            changes=validation_result.value.changes,
             has_changed=validation_result.value.has_changed,
         )
 
@@ -354,7 +357,7 @@ class ConfigService:
                 )
 
             case Success():
-                return NewConfigurationResult(encrypted_config=configuration, has_changed=False)
+                return NewConfigurationResult(encrypted_config=configuration, changes=[], has_changed=False)
 
             case Fail(value=violations):
                 err = _format_validation_violations_to_error(violations=violations, specification=specification)

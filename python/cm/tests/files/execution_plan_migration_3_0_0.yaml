@@ -16,6 +16,7 @@ prototype:
   type: cluster
   name: legacy_cluster
   version: "1.0"
+  flag_autogeneration: {"enable_outdated_config": False}
 
 # Case: `SubAction` rows of an action become `Action.scripts`.
 # Action's name is its case name, `subactions` are its `SubAction` rows.

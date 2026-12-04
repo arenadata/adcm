@@ -36,6 +36,7 @@ from cm.impl.upgrade.repo import UpgradeRepo
 from cm.impl.wizard.repo import WizardRepo
 from cm.legacy.services.action_host_group import ActionHostGroupRepo, ActionHostGroupService
 from cm.transition.action import RetrieveStartImpossibleReason
+from cm.transition.concern import ConcernScenariosImpl
 from cm.transition.status import StatusScenarios
 from core import secrets
 from core.action.job import (
@@ -230,7 +231,8 @@ class ScenariosProvider(Provider):
     )
     retrieve_start_impossible_reason = provide(RetrieveStartImpossibleReason)
     config_scenarios = provide(ConfigScenarios)
-    concern_scenarios = provide(ConcernScenarios)
+    concern_scenarios_impl = provide(ConcernScenariosImpl)
+    concern_scenarios = alias(source=ConcernScenariosImpl, provides=ConcernScenarios)
     before_upgrade_scenarios = provide(BeforeUpgradeScenarios)
     bundle_switch = provide(BundleSwitch)
 

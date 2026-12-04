@@ -49,7 +49,7 @@ from cm.models import (
 from cm.transition.action import RetrieveStartImpossibleReason
 from cm.transition.status import StatusScenarios
 from core.action import AssociatedProcess, TaskMappingDelta, operations
-from core.action.types import JobSpecV1
+from core.action.types import InventoryRules, JobSpecV1, RunOptions
 from core.bundle import AvailableContractVersions, BundleOperationError, is_contract_version_supported
 from core.cluster import ClusterService
 from core.dynamic_bundle.render import BundleRenderer
@@ -496,7 +496,14 @@ def _resolve_scripts(
         template=template,
         args=task_args,
         bundle_context=bundle_context,
-        action_allow_to_terminate=action.allow_to_terminate,
+        propagate=core.bundle.parsing.ActionPropagate(
+            is_terminatable=action.allow_to_terminate,
+            # Will require update each time RunOptions will have new field,
+            # can be fixed with `core.action.Task` usage.
+            run_options=RunOptions(
+                inventory_rules=InventoryRules(exclude=action.run_options["inventory_rules"]["exclude"])
+            ),
+        ),
     )
 
 

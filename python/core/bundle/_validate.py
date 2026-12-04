@@ -102,10 +102,6 @@ def check_definitions_are_valid(
                 definition_type=definition.type,
             )
 
-            # unify check arguments and make it a map for each type?
-            if is_component_key(key) and definition.bound_to:
-                check_bound_to(bound_to=definition.bound_to, owner_key=key)
-
 
 def check_requires(definitions: DefinitionsMap) -> None:
     requires_tree = TopologicalSorter()
@@ -159,13 +155,6 @@ def check_display_names_are_unique(definitions: DefinitionsMap) -> None:
             )
 
         component_display_names_per_service[service_name].add(component_display_name)
-
-
-def check_bound_to(bound_to: dict, owner_key: BundleDefinitionKey) -> None:
-    bound_entry_key = dependency_entry_to_key(bound_to)
-    if bound_entry_key == owner_key:
-        message = 'Component can not require themself in "bound_to"'
-        raise BundleValidationError(message)
 
 
 def _is_parameter_present_in_definition(name: config.ParameterFullName, definition: ConfigDefinition) -> bool:

@@ -36,13 +36,16 @@ from cm.legacy.services.action_process.schema_validation import (
 from cm.legacy.services.action_process.types import ProcessContext, ProcessStepState, ProcessTarget
 from cm.legacy.services.bundle import retrieve_bundle_restrictions
 from cm.legacy.services.cluster import retrieve_cluster_topology
-from cm.legacy.services.concern.flags import BuiltInFlag, lower_flag, raise_flag_for_process, update_hierarchy_for_flag
+from cm.legacy.services.concern.flags import lower_flag, raise_flag_for_process, update_hierarchy_for_flag
 from cm.legacy.services.job.action import check_no_blocking_concerns
 from cm.models import Cluster, TaskLog
 from cm.transition.status import StatusScenarios
 from core.action import CallingProcess
-from core.action.job import JobService
+from core.action.job import JobService, LaunchOptions
+from core.action.types import InventoryRules, RunOptions
+from core.bundle import parsing
 from core.cluster import ClusterService
+from core.concern.types import BuiltInFlag
 from core.dynamic_bundle.render import BundleRenderer
 from core.legacy.cluster.operations import create_topology_with_new_mapping, find_hosts_difference
 from core.legacy.cluster.types import ClusterTopology
@@ -131,7 +134,7 @@ class InitiateWizardProcess:
             bundle_context=bundle_context,
             owner=process_context.owner,
             action_args=process_context.build_action_args(process_id=process_id),
-            action_allow_to_terminate=process_context.action_orm.allow_to_terminate,
+            propagate=_build_propagate_from_context(process_context),
         )
 
         flag = BuiltInFlag.ACTION_PROCESS_RUNNING.value
@@ -229,7 +232,7 @@ class PerformWizardProcessOperation:
                         bundle_context=bundle_context,
                         owner=context.process_context.owner,
                         action_args=context.process_context.build_action_args(process_id=process.id),
-                        action_allow_to_terminate=context.process_context.action_orm.allow_to_terminate,
+                        propagate=_build_propagate_from_context(context.process_context),
                     )
 
             case ProcessOperationType.RESET:
@@ -246,7 +249,7 @@ class PerformWizardProcessOperation:
                     bundle_context=bundle_context,
                     owner=context.process_context.owner,
                     action_args=context.process_context.build_action_args(process_id=process.id),
-                    action_allow_to_terminate=context.process_context.action_orm.allow_to_terminate,
+                    propagate=_build_propagate_from_context(context.process_context),
                 )
 
             case ProcessOperationType.COMPLETE:
@@ -270,7 +273,7 @@ class PerformWizardProcessOperation:
                         bundle_context=bundle_context,
                         owner=context.process_context.owner,
                         action_args=context.process_context.build_action_args(process_id=process.id),
-                        action_allow_to_terminate=context.process_context.action_orm.allow_to_terminate,
+                        propagate=_build_propagate_from_context(context.process_context),
                     )
 
         self.wizard_service.update_process_sync_key(
@@ -366,6 +369,10 @@ class PerformWizardProcessOperation:
                     target=action.target,
                     action_id=action.action_id,
                     extra=task_extra,
+                    launch=LaunchOptions(
+                        is_verbose=payload.params.operation.is_verbose,
+                        is_blocking=payload.params.operation.should_block_object,
+                    ),
                     process=CallingProcess(
                         id=process.process_id, sync_key=process.new_sync_key, step_id=payload.params.step_id
                     ),
@@ -572,5 +579,16 @@ class CompleteWizardOperationStep:
                 bundle_context=bundle_context,
                 owner=process_context.owner,
                 action_args=process_context.build_action_args(process_id=process_id),
-                action_allow_to_terminate=process_context.action_orm.allow_to_terminate,
+                propagate=_build_propagate_from_context(process_context),
             )
+
+
+def _build_propagate_from_context(process_context: ProcessContext) -> parsing.ActionPropagate:
+    return parsing.ActionPropagate(
+        is_terminatable=process_context.action_orm.allow_to_terminate,
+        # Will require update each time RunOptions will have new field,
+        # can be fixed with `core.action.Task` usage.
+        run_options=RunOptions(
+            inventory_rules=InventoryRules(exclude=process_context.action_orm.run_options["inventory_rules"]["exclude"])
+        ),
+    )

@@ -41,6 +41,10 @@ class _BaseConfigItemSchema(BundleModel):
     description: Annotated[str | None, Field(default=None)]
     ui_options: Annotated[dict | None, Field(default=None)]
     group_customization: Annotated[StrictBool | None, Field(default=None)]
+    # This field is related to flag functionality, but defined on config for main configs only.
+    # Don't want to create separate hierarchy for non-main/dynamics, so its the same case as `group_customization`.
+    # Therefore specifying this fiels is possible, but values will be ignored.
+    enable_outdated_config: Annotated[StrictBool | None, Field(default=None)]
 
     @model_validator(mode="after")
     def exclusive_editable_options(self):

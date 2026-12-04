@@ -62,6 +62,21 @@ class StateActionResultSchema:
     multi_state: Annotated[MultiStateSchema | None, Field(default=None)]
 
 
+# Run options
+
+# mostly copied from core types, but since it's required to have fields specified, no other choice
+
+
+@dataclass(slots=True)
+class _InventoryRules:
+    exclude: list[str]
+
+
+@dataclass(slots=True)
+class _RunOptions:
+    inventory_rules: _InventoryRules
+
+
 # Scripts
 
 
@@ -71,6 +86,7 @@ class _BaseScript:
     display_name: Annotated[str | None, Field(default=None)]
     allow_to_terminate: Annotated[StrictBool | None, Field(default=None)]
     on_fail: Annotated[StateActionResultSchema | str | None, Field(default=None)]
+    run_options: Annotated[_RunOptions | None, Field(default=None)]
 
 
 @dataclass(slots=True)
@@ -164,6 +180,7 @@ class _ActionBase:
     ui_options: Annotated[dict | None, Field(default=None)]
 
     allow_to_terminate: Annotated[StrictBool | None, Field(default=None)]
+    run_options: Annotated[_RunOptions | None, Field(default=None)]
 
     states: Annotated[ActionStatesSchema | None, Field(default=None)]
     masking: Masking

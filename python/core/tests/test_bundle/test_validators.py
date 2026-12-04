@@ -42,7 +42,6 @@ from core.bundle._errors import BundleValidationError
 from core.bundle._validate import (
     check_action_hc_acl_rules,
     check_actions,
-    check_bound_to,
     check_bundle_switch_amount_for_upgrade_action,
     check_config_defaults,
     check_display_names_are_unique,
@@ -485,21 +484,6 @@ class TestBundleValidation(TestCase):
         with self.assertRaises(BundleValidationError) as err:
             check_requires(self.definitions | {key: with_requires})
         self.assertIn(self.missing_message, err.exception.message)
-
-    def test_check_bound_to_success(self) -> None:
-        key = (COMPONENT, "s2", "c3")
-        with_bound_to = make_def(key, bound_to={"service": "s1", "component": "c1"})
-
-        check_bound_to(owner_key=key, bound_to=with_bound_to.bound_to)
-
-    def test_check_bound_to_fail(self) -> None:
-        key = (COMPONENT, "s2", "c3")
-        with_bound_to = make_def(key, bound_to={"service": "s2", "component": "c3"})
-
-        with self.assertRaises(BundleValidationError) as err:
-            check_bound_to(owner_key=key, bound_to=with_bound_to.bound_to)
-
-        self.assertEqual(err.exception.message, 'Component can not require themself in "bound_to"')
 
     def test_check_action_hostcomponentmap_success(self) -> None:
         action = make_action(

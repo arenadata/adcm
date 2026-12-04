@@ -20,6 +20,7 @@ import json
 import hashlib
 
 from core import bundle
+from core.action.types import RunOptions
 from core.types import (
     ADCMCoreType,
     BindObjectDescriptor,
@@ -31,7 +32,7 @@ from core.types import (
 from django.conf import settings
 from django.db import IntegrityError
 from django.db.models import BooleanField, Case, Exists, OuterRef, Value, When
-from pydantic import BaseModel
+from pydantic import BaseModel, TypeAdapter
 
 from cm.errors import AdcmEx
 from cm.impl.common.execution_plan import dump_execution_plan
@@ -322,7 +323,6 @@ def _definition_to_model(
         monitoring=definition.monitoring,
         allow_maintenance_mode=definition.allow_maintenance_mode,
         constraint=definition.constraint,
-        bound_to=definition.bound_to,
         requires=definition.requires,
     )
 
@@ -340,7 +340,11 @@ def _prepare_action_related_models(
     return action, configs
 
 
+_RunOptions = TypeAdapter(RunOptions)
+
+
 def _action_definition_to_model(definition: bundle.d.ActionDefinition, prototype: Prototype) -> Action:
+
     return Action(
         name=definition.name,
         prototype=prototype,
@@ -369,6 +373,7 @@ def _action_definition_to_model(definition: bundle.d.ActionDefinition, prototype
         wizard_template=_dump_or_none(definition.wizard_template),
         # actions rendering their plan from a template have nothing to store here
         scripts=dump_execution_plan(definition.scripts) if definition.scripts is not None else None,
+        run_options=_RunOptions.dump_python(definition.run_options),
     )
 
 

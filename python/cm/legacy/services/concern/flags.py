@@ -12,13 +12,12 @@
 
 from collections import defaultdict
 from collections.abc import Callable, Collection
-from dataclasses import dataclass
-from enum import Enum
 from functools import partial, reduce
 from itertools import chain
 from operator import or_
 
 from core.cluster import ClusterService
+from core.concern.types import ConcernFlag
 from core.types import CoreObjectDescriptor
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q
@@ -34,23 +33,7 @@ from cm.legacy.services.concern.messages import (
     build_concern_reason,
     build_placeholders_for_process,
 )
-from cm.models import Action, ADCMEntity, ConcernCause, ConcernItem, ConcernType
-
-
-@dataclass(slots=True, frozen=True)
-class ConcernFlag:
-    name: str
-    message: str
-    cause: ConcernCause | None = None
-
-
-class BuiltInFlag(Enum):
-    ADCM_OUTDATED_CONFIG = ConcernFlag(
-        name="adcm_outdated_config", message="outdated config", cause=ConcernCause.CONFIG
-    )
-    ACTION_PROCESS_RUNNING = ConcernFlag(
-        name="action_process_running", message="configuring process ${target}", cause=ConcernCause.CONFIGURING_PROCESS
-    )
+from cm.models import Action, ADCMEntity, ConcernItem, ConcernType
 
 
 def raise_flag_for_process(

@@ -117,12 +117,6 @@ class ComponentRequiresSchema:
 
 
 @dataclass(slots=True)
-class BoundSchema:
-    service: str
-    component: str
-
-
-@dataclass(slots=True)
 class ImportSchema:
     versions: Annotated[VersionsSchema | None, Field(default=None), AfterValidator(min_less_than_max)]
     required: Annotated[StrictBool | None, Field(default=None)]

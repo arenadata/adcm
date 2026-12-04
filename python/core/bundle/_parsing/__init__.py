@@ -23,6 +23,7 @@ from core.bundle._parsing.restrictions import (
     pick_suitable_parser,
 )
 from core.bundle._parsing.types import (
+    ActionPropagate,
     BundleParser,
     BundleParsers,
     ParsingMeta,
@@ -34,6 +35,7 @@ __all__ = [
     "BundleParser",
     "BundleParsers",
     "ParsingMeta",
+    "ActionPropagate",
     "RootEntry",
     "VersionTag",
     "check_adcm_min_version",

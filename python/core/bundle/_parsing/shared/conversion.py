@@ -20,7 +20,16 @@ from pydantic import TypeAdapter
 import yaml
 
 from core import action, config
-from core.action.types import ExecutionStyle, GroupSpec, JobDetails, JobSpecV1, Script, ScriptSpec
+from core.action.types import (
+    ExecutionStyle,
+    GroupSpec,
+    InventoryRules,
+    JobDetails,
+    JobSpecV1,
+    RunOptions,
+    Script,
+    ScriptSpec,
+)
 from core.bundle._definitions import (
     ActionAvailability,
     ActionDefinition,
@@ -43,6 +52,7 @@ from core.templates import Template, parse_template
 from core.types import Names
 
 _SCRIPT_ADAPTER = TypeAdapter(Script)
+_ENABLE_OUTDATED_CONFIG = "enable_outdated_config"
 
 
 # Public
@@ -114,7 +124,7 @@ def iterate_scripts(entries: Iterable[dict]) -> Iterator[dict]:
 
 
 def extract_config(config: list[dict], context: dict) -> ConfigDefinition | None:
-    return _extract_config(entity={"config": config}, context=context)
+    return _extract_config(entity={"config": config}, context=context)[0]
 
 
 def convert_object(entity: dict, context: dict) -> Definition:
@@ -125,16 +135,23 @@ def convert_object(entity: dict, context: dict) -> Definition:
         "path": context["path"],
         "upgrades": _extract_upgrades(entity, context),
         "actions": _extract_actions(entity, context),
-        "config": _extract_config(entity, context),
         "imports": _extract_imports(entity),
         "exports": _extract_exports(entity),
         "license": _extract_license(entity, context),
     }
 
+    config, outdated_ignores = _extract_config(entity, context)
+    result["config"] = config
+
     _fill_value(result, entity, "adcm_min_version", cast=str)
     _fill_value(result, entity, "description")
     _fill_value(result, entity, "edition")
-    _fill_value(result, entity, "flag_autogeneration")
+    _fill_value(
+        result,
+        entity,
+        "flag_autogeneration",
+        cast=partial(_to_flag_autogeneration, enable_outdated_ignores=outdated_ignores or []),
+    )
     _fill_value(result, entity, "venv")
     _fill_value(result, entity, "shared")
     _fill_value(result, entity, "required")
@@ -142,7 +159,6 @@ def convert_object(entity: dict, context: dict) -> Definition:
     _fill_value(result, entity, "config_group_customization")
     _fill_value(result, entity, "allow_maintenance_mode")
     _fill_value(result, entity, "constraint")
-    _fill_value(result, entity, "bound_to")
     _fill_value(result, entity, "requires")
 
     _patch_display_name(result, entity)
@@ -199,7 +215,7 @@ def _extract_action(entity, context):
     entity = _states_to_masking(entity)
 
     result = {
-        "config": _extract_config(entity, context),
+        "config": _extract_config(entity, context)[0],
         "scripts": _extract_scripts(entity, context),
         "available_at": _extract_action_availability(entity, "available", defaults_for_available_at),
         "unavailable_at": _extract_action_availability(entity, "unavailable", defaults_for_unavailable_at),
@@ -219,6 +235,7 @@ def _extract_action(entity, context):
     _fill_value(result, entity, "config_template", cast=partial(_to_template_with_normalized_path, context=context))
     _fill_value(result, entity, "scripts_template", cast=partial(_to_template_with_normalized_path, context=context))
     _fill_value(result, entity, "wizard_template", cast=partial(_to_template_with_normalized_path, context=context))
+    _fill_value(result, entity, "run_options", cast=_to_run_options_action)
 
     _patch_display_name(result, entity)
 
@@ -231,14 +248,14 @@ def _extract_scripts(entity: dict, context: dict) -> JobSpecV1 | None:
         return None
 
     try:
-        return JobSpecV1.from_entries(*_to_spec_entries(entries=scripts, group_levels=(), context=context))
+        return JobSpecV1.from_entries(*_to_spec_entries(entries=scripts, group_levels=(), context=context, task=entity))
     except DuplicateSpecEntryError as err:
         message = f"Jobs are defined incorrectly: {err}"
         raise BundleParsingError(message) from err
 
 
 def _to_spec_entries(
-    entries: list[dict], group_levels: tuple[LevelSpecKey, ...], context: dict
+    entries: list[dict], group_levels: tuple[LevelSpecKey, ...], context: dict, task: dict
 ) -> Iterator[ScriptSpec | GroupSpec]:
     # groups are keyed by their names, while scripts are by "<position>-<name>", where position is the index
     # among entries of the same level (it keeps keys unique for repeated names) and every key separator in the name
@@ -255,15 +272,16 @@ def _to_spec_entries(
                 names=Names(internal=name, display=entry.get("display_name") or name),
                 type=ExecutionStyle(style),
             )
-            yield from _to_spec_entries(entries=entry["scripts"], group_levels=own_levels, context=context)
+            yield from _to_spec_entries(entries=entry["scripts"], group_levels=own_levels, context=context, task=task)
             continue
 
         level_key = LevelSpecKey(f"{position}-{entry['name'].replace(KEY_SEPARATOR, '_')}")
         key = level_keys_to_full_key((*group_levels, level_key))
-        yield _to_script_spec(key=key, script=entry, context=context)
+
+        yield _to_script_spec(key=key, script=entry, context=context, task=task)
 
 
-def _to_script_spec(key: FullSpecKey, script: dict, context: dict) -> ScriptSpec:
+def _to_script_spec(key: FullSpecKey, script: dict, context: dict, task: dict) -> ScriptSpec:
     script_type = action.ScriptType(script["script_type"])
     on_fail = _flatten_on_fail(script)
 
@@ -284,7 +302,10 @@ def _to_script_spec(key: FullSpecKey, script: dict, context: dict) -> ScriptSpec
             multi_state_set=tuple(on_fail["multi_state_on_fail_set"]),
             multi_state_unset=tuple(on_fail["multi_state_on_fail_unset"]),
         ),
-        details=JobDetails(terminatable=_is_terminatable(script_type=script_type)),
+        details=JobDetails(
+            run_options=_to_run_options(entity=script, parent_task=task),
+            terminatable=_is_terminatable(script_type=script_type),
+        ),
     )
 
 
@@ -306,13 +327,132 @@ def _is_terminatable(script_type: action.ScriptType) -> bool:
     return script_type != action.ScriptType.INTERNAL
 
 
-def _extract_config(entity: dict, context: dict) -> ConfigDefinition | None:
+def _to_run_options(entity: dict, parent_task: dict | None) -> RunOptions:
+    # Not an ergonomic solution, but that can be said about all of conversion mechanism.
+    # Be alert about defaults in `RunOptions` and assumptions on what fields are required by parsing.
+    key = "run_options"
+    node = entity.get(key)
+
+    # Current parsing doesn't allow empty node => checked broadly, not `is not None`
+    if not node:
+        if parent_task:
+            return _to_run_options(parent_task, None)
+
+        return RunOptions()
+
+    return RunOptions(inventory_rules=_to_inventory_rules(node))
+
+
+def _to_run_options_action(entity: dict) -> RunOptions:
+    # action parsing has alternative way of retrieving entity (via `_fill_value`, which bypasses `run_options` field
+    return RunOptions(inventory_rules=_to_inventory_rules(entity))
+
+
+def _to_inventory_rules(entity: dict) -> InventoryRules:
+    return InventoryRules(exclude=entity["inventory_rules"]["exclude"])
+
+
+def _extract_config(entity: dict, context: dict) -> tuple[ConfigDefinition, list[ParameterKey]] | tuple[None, None]:
     config = entity.get("config")
     if config is None:
-        return None
+        return None, None
 
     flat_config = dict(__iterate_parameters(group=config, key=()))
-    return _to_config_definition(flat_config, context)
+    config_definition = _to_config_definition(flat_config, context)
+    outdated_ignores = _extract_outdated_flag_params_to_ignore(flat_config)
+
+    updated_ignores = _filter_outdated_ignores_based_on_spec(
+        parameters=config_definition.parameters, ignores=outdated_ignores
+    )
+
+    return config_definition, updated_ignores
+
+
+def _extract_outdated_flag_params_to_ignore(flat_params: dict[ParameterKey, dict]) -> list[ParameterKey]:
+    """
+    Extract lists of all fields to ignore based on data itself, meaning it'll include:
+    - regular groups
+    - activatable groups with non-ignore fields
+    So you may need to patch it in order to work with existing changes logic.
+    """
+    outdated_config_values = {key: entry.get(_ENABLE_OUTDATED_CONFIG) for key, entry in flat_params.items()}
+
+    result = []
+    # sorted will ensure that parents come before children
+    for key in sorted(outdated_config_values, key=len):
+        value = outdated_config_values.get(key)
+
+        if value is None:
+            value = outdated_config_values.get(key[:-1], True)
+            outdated_config_values[key] = value
+
+        if value is False:
+            result.append(key)
+
+    return result
+
+
+def _filter_outdated_ignores_based_on_spec(
+    ignores: list[ParameterKey], parameters: dict[ParameterKey, ConfigParamPlainSpec]
+) -> list[ParameterKey]:
+    """
+    Return ignore list complementary to flag activation requirements + changes rules:
+    exclude regular group keys and conditionally remove activatable ones.
+
+    Note: ADCM-7649 expects non-ignored children of activatable group to trigger flag for ON/OFF activation,
+          because in inventory terms it is value change, when in config terms it's just attribute change.
+          Adapting change detection for this specific case looks like incorrect path,
+          because `Change`s aren't designed to match inventory story, but to present diff in configs,
+          possibly allowing application of changes to "restore" config itself.
+          Therefore, we patch the ignore list, removing activatable from ignores if at least one of its children
+          isn't in ignore list itself.
+    """
+    if not ignores:
+        return ignores
+
+    filtered_ignores = []
+
+    for key in ignores:
+        parameter = parameters[key]
+        if parameter.type != "group":
+            filtered_ignores.append(key)
+            continue
+
+        if not parameter.limits.get("activatable"):
+            # regular groups should be just dropped if they got into ignores, since it only makes sense for propagation
+            continue
+
+        # Activatable groups should be ignored only if all of its children are ignored,
+        # otherwise on/off should trigger flag generation.
+        # It's the main hack done in here, which looks bad, yet is the simpliest solution.
+        key_len = len(key)
+        ignored_inside_group = {child_key for child_key in ignores if child_key[:key_len] == key and child_key != key}
+        if not ignored_inside_group:
+            # Rely on group having at least 1 child, so no ignored means group shouldn't be neither.
+            continue
+
+        spec_children = {child_key for child_key in parameters if child_key[:key_len] == key and child_key != key}
+        if spec_children.difference(ignored_inside_group):
+            continue
+
+        filtered_ignores.append(key)
+
+    return filtered_ignores
+
+
+def _to_flag_autogeneration(flag_autogen_value: dict | None, enable_outdated_ignores: list[ParameterKey]):
+    flag_values = flag_autogen_value or {}
+
+    if not {_ENABLE_OUTDATED_CONFIG}.issuperset(flag_values):
+        raise NotImplementedError(f"Flag autogen is ready only for {_ENABLE_OUTDATED_CONFIG}, got {flag_values.keys()}")
+
+    # Expected propagation from parent definition to already happen, passing just bool flag.
+    return {
+        _ENABLE_OUTDATED_CONFIG: {
+            "enabled": flag_values.get(_ENABLE_OUTDATED_CONFIG, False),
+            "ignore": [level_keys_to_full_key(map(LevelSpecKey, tuple_key)) for tuple_key in enable_outdated_ignores],
+        }
+    }
 
 
 def _extract_upgrades(entity: dict, context: dict) -> list[UpgradeDefinition] | None:

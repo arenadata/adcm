@@ -219,7 +219,6 @@ class Prototype(ADCMModel):
     shared = models.BooleanField(default=False)
     constraint = models.JSONField(default=partial(list, (0, "+")))
     requires = models.JSONField(default=list)
-    bound_to = models.JSONField(default=dict)
     adcm_min_version = models.CharField(max_length=1000, default=None, null=True)
     monitoring = models.CharField(max_length=1000, choices=MONITORING_TYPE, default="active")
     description = models.TextField(blank=True)
@@ -721,10 +720,6 @@ class Component(ADCMEntity):
         return self.prototype.requires
 
     @property
-    def bound_to(self):
-        return self.prototype.bound_to
-
-    @property
     def monitoring(self):
         return self.prototype.monitoring
 
@@ -874,6 +869,8 @@ class AbstractAction(ADCMModel):
     # serialized `core.action.types.JobSpecV1` of statically declared scripts,
     # `None` for actions that render their plan from `scripts_template`
     scripts = models.JSONField(null=True, default=None)
+    # Default is for migration only, data will be set during initial migration, for runtime must be filled
+    run_options = models.JSONField(default=dict)
 
     _venv = models.CharField(default="default", db_column="venv", max_length=1000, blank=False)
 

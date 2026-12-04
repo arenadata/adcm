@@ -28,7 +28,7 @@ from core.types import ComponentNameKey, HostID
 def find_cluster_mapping_issues(
     restrictions: MappingRestrictions, named_mapping: NamedMapping, amount_of_hosts_in_cluster: HostsAmount
 ) -> tuple[MappingRestrictionViolation, ...]:
-    if not (restrictions.constraints or restrictions.required_components or restrictions.binds):
+    if not (restrictions.constraints or restrictions.required_components):
         return ()
 
     unsatisfied_restrictions = deque()
@@ -97,27 +97,6 @@ def find_cluster_mapping_issues(
                 )
             )
 
-    for component_key, bind_component in restrictions.binds.items():
-        hosts = component_mapping.get(component_key)
-        # check if component exists
-        if hosts is None:
-            continue
-
-        if not is_bound_to_restriction_satisfied(
-            bound_component=bind_component, component_hosts=hosts, named_mapping=named_mapping
-        ):
-            message = (
-                "Component `bound_to` restriction violated.\n"
-                f"Each host with {bind_component} should have mapped {component_key}."
-            )
-            unsatisfied_restrictions.append(
-                MappingRestrictionViolation(
-                    restriction=MappingRestrictionType.BOUND_TO,
-                    owner=component_key,
-                    message=message,
-                )
-            )
-
     return tuple(unsatisfied_restrictions)
 
 
@@ -129,14 +108,3 @@ def find_first_unmapped_component(
             return component_key
 
     return None
-
-
-def is_bound_to_restriction_satisfied(
-    bound_component: ComponentNameKey, component_hosts: set[HostID], named_mapping: NamedMapping
-) -> bool:
-    # unmapped dependant component satisfies restriction
-    if not component_hosts:
-        return True
-
-    bound_component_hosts = named_mapping.get(bound_component.service, {}).get(bound_component.component, set())
-    return bound_component_hosts == component_hosts

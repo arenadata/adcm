@@ -10,10 +10,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from collections.abc import Sequence
+from contextlib import suppress
+from functools import partial
+
 from core.action._context import groups
 from core.action._context.types import ConfigHostGroupInfo
 from core.cluster import ClusterTopology
 from core.config import Configuration
+from core.spec.keys import ensure_full_key, full_key_to_level_keys
+from core.tools import delete_node_inplace, get_nested
 from core.types import ConfigHostGroupID, CoreObjectDescriptor
 
 
@@ -48,3 +54,62 @@ def prepare_groups_for_host_groups(
     )
 
     return {key: {"vars": vars_by_key[key], "hosts": hosts_by_key[key]} for key in vars_by_key}
+
+
+def exclude_nodes_from_inventory_inplace(inventory: dict, to_exclude: Sequence[str]) -> dict:
+    """
+    Exclude nodes from "vars"-like subnodes of inventory-like dict.
+
+    Assumed structure:
+    all
+    - vars
+    - children
+      - {group_name}
+        - * (hosts|vars)
+    - hosts
+      - * ({host_name})
+    """
+    if not to_exclude:
+        return inventory
+
+    suppress_missing_or_incorrect_type = partial(suppress, KeyError, TypeError)
+    vars_like_nodes = []
+
+    # all.vars
+    with suppress_missing_or_incorrect_type():
+        vars_like_nodes.append(get_nested(inventory, ("all", "vars")))
+
+    # all.children
+    all_children = {}
+
+    with suppress_missing_or_incorrect_type():
+        all_children = get_nested(inventory, ("all", "children"))
+
+    if isinstance(all_children, dict):
+        for child_dict in all_children.values():
+            if isinstance(child_dict, dict):
+                vars_like_nodes.append(child_dict.get("vars"))
+                hosts = child_dict.get("hosts")
+                if isinstance(hosts, dict):
+                    vars_like_nodes.extend(hosts.values())
+
+    # all.hosts
+    all_hosts = {}
+    with suppress_missing_or_incorrect_type():
+        all_hosts = get_nested(inventory, ("all", "hosts"))
+
+    if isinstance(all_hosts, dict):
+        vars_like_nodes.extend(all_hosts.values())
+
+    # cleanup
+    paths_to_exclude = tuple(full_key_to_level_keys(ensure_full_key(path)) for path in to_exclude)
+    vars_like_dicts = tuple(node for node in vars_like_nodes if isinstance(node, dict))
+
+    for path in paths_to_exclude:
+        for node in vars_like_dicts:
+            # AttributeError can be valid here if it's selection/activatable group without nested field,
+            # so `.pop` in `delete_node_inplace` will result it in.
+            with suppress_missing_or_incorrect_type(), suppress(AttributeError):
+                delete_node_inplace(node, path)
+
+    return inventory

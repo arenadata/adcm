@@ -15,7 +15,7 @@ from functools import partial
 from typing import Any, Literal, Protocol, TypeAlias
 
 from core import config
-from core.action.types import JobSpecV1
+from core.action.types import JobSpecV1, RunOptions
 from core.bundle._types import BundleDefinitionKey, ContractVersionTag
 from core.templates import Template
 
@@ -107,6 +107,9 @@ class ActionDefinition:
     allow_to_terminate: bool = True
     allow_for_action_host_group: bool = False
     allow_in_maintenance_mode: bool = False
+
+    # For propagation in dynamic scripts
+    run_options: RunOptions = field(default_factory=RunOptions)
 
     # Availability
     available_at: ActionAvailability = field(
@@ -207,12 +210,13 @@ class Definition(GeneralObjectDescription):
     monitoring: Literal["active", "passive"] = "active"
     allow_maintenance_mode: bool = False
     config_group_customization: bool = False
-    flag_autogeneration: dict = field(default_factory=partial(dict, enable_outdated_config=False))
+    flag_autogeneration: dict = field(
+        default_factory=lambda: {"enable_outdated_config": {"enabled": False, "ignore": []}}
+    )
 
     # Dependencies
     required: bool = False
     requires: list[dict] = field(default_factory=list)
-    bound_to: dict = field(default_factory=dict)
     constraint: list = field(default_factory=partial(list, (0, "+")))
     exports: list[str] = field(default_factory=list)
     imports: list[ImportDefinition] = field(default_factory=list)
