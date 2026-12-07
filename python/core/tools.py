@@ -19,6 +19,16 @@ def get_nested(source: dict, path: Iterable[str]) -> Any:
     return reduce(dict.__getitem__, path, source)
 
 
+def delete_node_inplace(source: dict, path: Iterable[str]) -> dict:
+    if not path:
+        return source
+
+    *group_path, node_name = path
+    group = get_nested(source, group_path)
+    group.pop(node_name)
+    return source
+
+
 def convert_keys_to_camel_case(value: Any) -> Any:
     if isinstance(value, dict):
         return {_to_camel_case(key): convert_keys_to_camel_case(item) for key, item in value.items()}

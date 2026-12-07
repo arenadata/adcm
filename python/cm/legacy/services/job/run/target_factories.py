@@ -212,7 +212,7 @@ def prepare_ansible_environment(
         json.dump(obj=job_config, fp=config_file, sort_keys=True, separators=(",", ":"))
 
     inventory = prepare_ansible_inventory(
-        task=task, topology=topology, cluster_service=cluster_service, config_service=config_service
+        task=task, job=job, topology=topology, cluster_service=cluster_service, config_service=config_service
     )
     with (job_run_dir / "inventory.json").open(mode="w", encoding="utf-8") as file_descriptor:
         json.dump(obj=inventory, fp=file_descriptor, separators=(",", ":"))
@@ -224,6 +224,7 @@ def prepare_ansible_environment(
 
 def prepare_ansible_inventory(
     task: Task,
+    job: RichJob,
     cluster_service: ClusterService,
     config_service: ConfigService,
     topology: ClusterTopology | None = None,
@@ -249,6 +250,7 @@ def prepare_ansible_inventory(
         process_mapping_delta=process_mapping_delta,
         cluster_service=cluster_service,
         config_service=config_service,
+        to_exclude=job.spec.details.run_options.inventory_rules.exclude,
     )
 
 

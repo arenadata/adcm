@@ -16,7 +16,6 @@ from operator import itemgetter
 from pathlib import Path
 import tarfile
 
-from api_v2.generic.action.views import ScheduleTask
 from cm.converters import orm_object_to_core_descriptor
 from cm.impl.config.convert import convert_attr_to_adcm_meta
 from cm.legacy.services.action_host_group import ActionHostGroupRepo, ActionHostGroupService, CreateDTO
@@ -59,7 +58,7 @@ from use_cases.dto import RunActionDTO
 from use_cases.transition.cluster.create import CreateCluster, CreateServicesFromPrototypes
 from use_cases.transition.config import UpdateConfigurationOfHostGroup, UpdateConfigurationOfObject
 from use_cases.transition.hostprovider.create import CreateHost, CreateHostprovider
-from use_cases.transition.job.schedule import ActionTarget
+from use_cases.transition.job.schedule import ActionTarget, ScheduleTask
 import dishka
 
 

@@ -26,7 +26,7 @@ SET flag_autogeneration = jsonb_set(
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("cm", "0155_release_3_1_0"),
+        ("cm", "0156_action_run_options"),
     ]
 
     operations = [

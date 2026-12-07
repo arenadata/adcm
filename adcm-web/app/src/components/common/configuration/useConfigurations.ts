@@ -48,6 +48,7 @@ export const useConfigurations = ({ configVersions }: UseConfigurationProps) => 
       rawConfigDataRef.current = storeRawData(rawConfigDataRef.current, configurationData, currentDraftData);
 
       setDraftConfiguration({ ...configuration, configurationData: draftData });
+      setSelectedConfigId(0);
     },
     [draftConfiguration],
   );

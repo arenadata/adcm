@@ -1,7 +1,8 @@
 export const MAPPING_LAYERS_V2_STORAGE_KEY = 'adcm/mappingLayersV2';
 export const MAPPING_LAYERS_V2_QUERY = 'mappingLayers';
+export const MAPPING_LAYERS_V2_FORCE_TRUE_MIGRATION_KEY = 'adcm/mappingLayersV2.forceTrue';
 
-type MappingLayersStorage = Pick<Storage, 'getItem'>;
+type MappingLayersStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 const readQueryFlag = (search: string): boolean | undefined => {
   const normalized = search.startsWith('?') ? search.slice(1) : search;
@@ -21,7 +22,7 @@ const readQueryFlag = (search: string): boolean | undefined => {
   return undefined;
 };
 
-const readStorageFlag = (storage: MappingLayersStorage): boolean | undefined => {
+const readStorageFlag = (storage: Pick<Storage, 'getItem'>): boolean | undefined => {
   const value = storage.getItem(MAPPING_LAYERS_V2_STORAGE_KEY);
   if (value === 'true') {
     console.info('modern mapping');
@@ -35,6 +36,15 @@ const readStorageFlag = (storage: MappingLayersStorage): boolean | undefined => 
   return undefined;
 };
 
+const migrateStorageToDefaultTrue = (storage: MappingLayersStorage) => {
+  if (storage.getItem(MAPPING_LAYERS_V2_FORCE_TRUE_MIGRATION_KEY) === '1') {
+    return;
+  }
+
+  storage.setItem(MAPPING_LAYERS_V2_STORAGE_KEY, 'true');
+  storage.setItem(MAPPING_LAYERS_V2_FORCE_TRUE_MIGRATION_KEY, '1');
+};
+
 export const isMappingLayersV2Enabled = (
   search: string = typeof window !== 'undefined' ? window.location.search : '',
   storage: MappingLayersStorage | undefined = typeof localStorage !== 'undefined' ? localStorage : undefined,
@@ -45,11 +55,12 @@ export const isMappingLayersV2Enabled = (
   }
 
   if (storage) {
+    migrateStorageToDefaultTrue(storage);
     const fromStorage = readStorageFlag(storage);
     if (fromStorage !== undefined) {
       return fromStorage;
     }
   }
 
-  return false;
+  return true;
 };

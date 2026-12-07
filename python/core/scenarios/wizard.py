@@ -45,7 +45,7 @@ class FillWizardStepSpec(Generic[ActionArgsT, TaskArgsT]):
         bundle_context: bundle.BundleContext,
         owner: CoreObjectDescriptor,
         action_args: ActionArgsT,
-        action_allow_to_terminate: bool,
+        propagate: bundle.parsing.ActionPropagate,
     ) -> None:
         handled_errors = (
             templates.RenderError,
@@ -64,10 +64,7 @@ class FillWizardStepSpec(Generic[ActionArgsT, TaskArgsT]):
                 case wizard.StepType.OPERATION:
                     task_args = self.convert_action_args_to_task_args(action_args)
                     spec = self.bundle_renderer.render_scripts_for_wizard(
-                        template=template,
-                        args=task_args,
-                        bundle_context=bundle_context,
-                        action_allow_to_terminate=action_allow_to_terminate,
+                        template=template, args=task_args, bundle_context=bundle_context, propagate=propagate
                     )
                 case wizard.StepType.MAPPING:
                     task_args = self.convert_action_args_to_task_args(action_args)

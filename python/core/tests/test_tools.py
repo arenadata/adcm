@@ -12,7 +12,9 @@
 
 from unittest import TestCase
 
-from core.tools import convert_keys_to_camel_case
+from unittest_parametrize import ParametrizedTestCase, param, parametrize
+
+from core.tools import convert_keys_to_camel_case, delete_node_inplace
 
 
 class TestConvertKeysToCamelCase(TestCase):
@@ -41,3 +43,29 @@ class TestConvertKeysToCamelCase(TestCase):
                 },
             },
         )
+
+
+class TestDeleteNodeInplace(ParametrizedTestCase, TestCase):
+    @parametrize(
+        ("source", "path", "expected"),
+        (
+            param({"x": 1, "y": 2}, [], {"x": 1, "y": 2}, id="empty_path"),
+            param({"x": 1}, ["x"], {}, id="sole_node"),
+            param({"x": 1, "y": 2}, ["x"], {"y": 2}, id="from_root"),
+            param(
+                {"x": 1, "y": {"i": {"y": "aaa", "x": {}}, "y": 8}},
+                ["y", "i", "x"],
+                {"x": 1, "y": {"i": {"y": "aaa"}, "y": 8}},
+                id="from_nested",
+            ),
+        ),
+    )
+    def test_success(self, source: dict, path: list[str], expected: dict) -> None:
+        result = delete_node_inplace(source, path)
+
+        self.assertDictEqual(result, expected)
+        self.assertIs(result, source)
+
+    def test_fail_path_do_not_exist(self) -> None:
+        with self.assertRaises(KeyError):
+            delete_node_inplace({"x": 1}, ["y"])

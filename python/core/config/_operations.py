@@ -33,6 +33,7 @@ from core.config._config import (
     set_by_full_name,
     set_by_full_name_returning_old,
 )
+from core.config._errors import ConfigOperationError, SecretsError
 from core.config._files import construct_parameter_file_full_name
 from core.config._helpers import recursive_defaultdict
 from core.config._names import (
@@ -380,7 +381,10 @@ def store_files(
                 content = get_by_full_name_or_none(name=name.full, values=values)
                 if content is not None:
                     param_filename = full_name_to_file_name(full=name.full)
-                    file_identifier = write(param_filename, content)
+                    try:
+                        file_identifier = write(param_filename, content)
+                    except SecretsError as e:
+                        raise ConfigOperationError(f"{specification.get_full_display_name(name.full)}: {e}") from e
                     result.append(file_identifier)
 
     return Success(result)

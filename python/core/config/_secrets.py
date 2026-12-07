@@ -13,7 +13,9 @@
 from collections.abc import Callable
 from typing import TypeVar
 
-from ansible.parsing.vault import VaultAES256, VaultSecret
+from ansible.parsing.vault import AnsibleVaultError, AnsibleVaultFormatError, VaultAES256, VaultSecret
+
+from core.config._errors import SecretsError
 
 T = TypeVar("T")
 
@@ -32,6 +34,9 @@ class AnsibleSecrets:
     def decrypt(self, value: str) -> str:
         """
         Decrypt string value if it's ansible encypted, otherwise return value itself.
+
+        Raises `SecretsError` if `value` looks encrypted but can't be decrypted
+        (e.g. corrupted ciphertext).
         """
 
         if not self.is_encrypted(value):
@@ -39,7 +44,10 @@ class AnsibleSecrets:
 
         _, ciphertext = value.split("\n", maxsplit=1)
 
-        decrypted = self._vault.decrypt(b_vaulttext=ciphertext, secret=self._secret)
+        try:
+            decrypted = self._vault.decrypt(b_vaulttext=ciphertext, secret=self._secret)
+        except (AnsibleVaultError, AnsibleVaultFormatError) as e:
+            raise SecretsError("Failed to decrypt secret value") from e
 
         if decrypted is None:
             # If I understood correctly, result of vault decrypt will be None only when both are true:

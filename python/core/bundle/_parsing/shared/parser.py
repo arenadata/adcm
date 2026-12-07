@@ -29,7 +29,7 @@ from core.bundle._parsing.shared.conversion import (
 from core.bundle._parsing.shared.model import BundleModel
 from core.bundle._parsing.shared.targets import ActionWizardStages, MappingRules
 from core.bundle._parsing.shared.wizard import ConfigurationStep, MappingStep, OperationStep
-from core.bundle._parsing.types import BundleParser, RootEntry
+from core.bundle._parsing.types import ActionPropagate, BundleParser, RootEntry
 from core.bundle._representation import repr_from_raw
 from core.bundle._types import BundleDefinitionKey, ComponentKey
 from core.bundle._validate import (
@@ -111,7 +111,7 @@ class PydanticParser(BundleParser, ABC, Generic[RootT, ObjectT]):
         self,
         scripts: list[dict],
         template_path: Path,
-        action_allow_to_terminate: bool,
+        propagate: ActionPropagate,
         mode: Literal["action", "upgrade", "wizard"],
     ) -> JobSpecV1:
         model_ = self._get_scripts_model(mode)
@@ -119,7 +119,13 @@ class PydanticParser(BundleParser, ABC, Generic[RootT, ObjectT]):
         dumped = parsed.model_dump(exclude_unset=True, exclude_defaults=True)["scripts"]
 
         for script in iterate_scripts(dumped):  # propagate `allow_to_terminate` attr from action if not set
-            script.setdefault("allow_to_terminate", action_allow_to_terminate)
+            script.setdefault("allow_to_terminate", propagate.is_terminatable)
+
+            # BS, but if object is passed, it'll break expectations of converter
+            # and it may be incorrect to propagate it afterwards.
+            script.setdefault(
+                "run_options", {"inventory_rules": {"exclude": propagate.run_options.inventory_rules.exclude}}
+            )
 
         result = extract_scripts(scripts=dumped, path_resolution_root=template_path.parent)
 

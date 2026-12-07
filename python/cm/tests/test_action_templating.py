@@ -12,7 +12,9 @@
 
 from pathlib import Path
 
+from core.action.types import RunOptions
 from core.bundle import BundleContext
+from core.bundle._parsing.types import ActionPropagate
 from core.dynamic_bundle.render import BundleRenderer
 from core.templates import parse_template
 from tests.base import BaseTestCase
@@ -139,7 +141,10 @@ class TestTemplateRendering(WithDishkaContainer, BusinessLogicMixin, BaseTestCas
         with self.container() as container:
             renderer = container.get(BundleRenderer[ActionArgs, TaskArgs])
             scripts = renderer.render_scripts_for_action(
-                template=template, args=args, bundle_context=context, action_allow_to_terminate=False
+                template=template,
+                args=args,
+                bundle_context=context,
+                propagate=ActionPropagate(is_terminatable=False, run_options=RunOptions()),
             )
 
         self.assertEqual(list(scripts.scripts), ["/0-sleep"])

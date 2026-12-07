@@ -17,7 +17,7 @@ from django.db import migrations
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("cm", "0156_update_flag_autogeneration"),
+        ("cm", "0157_update_flag_autogeneration"),
     ]
 
     operations = [

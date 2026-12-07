@@ -869,6 +869,8 @@ class AbstractAction(ADCMModel):
     # serialized `core.action.types.JobSpecV1` of statically declared scripts,
     # `None` for actions that render their plan from `scripts_template`
     scripts = models.JSONField(null=True, default=None)
+    # Default is for migration only, data will be set during initial migration, for runtime must be filled
+    run_options = models.JSONField(default=dict)
 
     _venv = models.CharField(default="default", db_column="venv", max_length=1000, blank=False)
 

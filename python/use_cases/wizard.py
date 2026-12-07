@@ -42,6 +42,8 @@ from cm.models import Cluster, TaskLog
 from cm.transition.status import StatusScenarios
 from core.action import CallingProcess
 from core.action.job import JobService, LaunchOptions
+from core.action.types import InventoryRules, RunOptions
+from core.bundle import parsing
 from core.cluster import ClusterService
 from core.concern.types import BuiltInFlag
 from core.dynamic_bundle.render import BundleRenderer
@@ -132,7 +134,7 @@ class InitiateWizardProcess:
             bundle_context=bundle_context,
             owner=process_context.owner,
             action_args=process_context.build_action_args(process_id=process_id),
-            action_allow_to_terminate=process_context.action_orm.allow_to_terminate,
+            propagate=_build_propagate_from_context(process_context),
         )
 
         flag = BuiltInFlag.ACTION_PROCESS_RUNNING.value
@@ -230,7 +232,7 @@ class PerformWizardProcessOperation:
                         bundle_context=bundle_context,
                         owner=context.process_context.owner,
                         action_args=context.process_context.build_action_args(process_id=process.id),
-                        action_allow_to_terminate=context.process_context.action_orm.allow_to_terminate,
+                        propagate=_build_propagate_from_context(context.process_context),
                     )
 
             case ProcessOperationType.RESET:
@@ -247,7 +249,7 @@ class PerformWizardProcessOperation:
                     bundle_context=bundle_context,
                     owner=context.process_context.owner,
                     action_args=context.process_context.build_action_args(process_id=process.id),
-                    action_allow_to_terminate=context.process_context.action_orm.allow_to_terminate,
+                    propagate=_build_propagate_from_context(context.process_context),
                 )
 
             case ProcessOperationType.COMPLETE:
@@ -271,7 +273,7 @@ class PerformWizardProcessOperation:
                         bundle_context=bundle_context,
                         owner=context.process_context.owner,
                         action_args=context.process_context.build_action_args(process_id=process.id),
-                        action_allow_to_terminate=context.process_context.action_orm.allow_to_terminate,
+                        propagate=_build_propagate_from_context(context.process_context),
                     )
 
         self.wizard_service.update_process_sync_key(
@@ -577,5 +579,16 @@ class CompleteWizardOperationStep:
                 bundle_context=bundle_context,
                 owner=process_context.owner,
                 action_args=process_context.build_action_args(process_id=process_id),
-                action_allow_to_terminate=process_context.action_orm.allow_to_terminate,
+                propagate=_build_propagate_from_context(process_context),
             )
+
+
+def _build_propagate_from_context(process_context: ProcessContext) -> parsing.ActionPropagate:
+    return parsing.ActionPropagate(
+        is_terminatable=process_context.action_orm.allow_to_terminate,
+        # Will require update each time RunOptions will have new field,
+        # can be fixed with `core.action.Task` usage.
+        run_options=RunOptions(
+            inventory_rules=InventoryRules(exclude=process_context.action_orm.run_options["inventory_rules"]["exclude"])
+        ),
+    )

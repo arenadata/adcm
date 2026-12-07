@@ -10,11 +10,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Sequence
+from functools import wraps
 from itertools import chain
 from operator import itemgetter
 
 from core.action import RelatedObjects, Task, TaskMappingDelta
+from core.action import context as core_context
 from core.cluster import ClusterService, ClusterTopology
 from core.types import (
     ActionTargetDescriptor,
@@ -67,6 +69,23 @@ from cm.models import (
 )
 
 
+# NOTE: Implementation-bound solution, since it's easier to introduce patch to all branches in that manner
+#       rather than excluding in each "return" branch.
+#       Typehints are difficult to introduce, since typing.Concatenate allows only positional ones added.
+#       Recomended to move wrapped function to scenarios with getting rid of this wrapper.
+def _allow_nodes_exclusion_from_inventory(func: Callable) -> Callable:
+    @wraps(func)
+    def wrapped(*args, to_exclude: Sequence[str] = (), **kwargs):
+        result = func(*args, **kwargs)
+        if not isinstance(result, dict):
+            return result
+
+        return core_context.operations.exclude_nodes_from_inventory_inplace(result, to_exclude=to_exclude)
+
+    return wrapped
+
+
+@_allow_nodes_exclusion_from_inventory
 def get_inventory_data(
     target: ActionTargetDescriptor,
     is_host_action: bool,

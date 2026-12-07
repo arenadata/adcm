@@ -141,17 +141,13 @@ class BundleService:
         return specification, defaults
 
     def parse_to_action_scripts(
-        self,
-        data: list[dict],
-        bundle_context: BundleContext,
-        template_path: Path,
-        action_allow_to_terminate: bool,
+        self, data: list[dict], bundle_context: BundleContext, template_path: Path, propagate: parsing.ActionPropagate
     ) -> JobSpecV1:
         parser = parsing.pick_suitable_parser(version=bundle_context.contract_version, parsers=self.parsers)
         return parser.parse_scripts(
             scripts=data,
             template_path=template_path,
-            action_allow_to_terminate=action_allow_to_terminate,
+            propagate=propagate,
             mode="action",
         )
 
@@ -160,13 +156,13 @@ class BundleService:
         data: list[dict],
         bundle_context: BundleContext,
         template_path: Path,
-        action_allow_to_terminate: bool,
+        propagate: parsing.ActionPropagate,
     ) -> JobSpecV1:
         parser = parsing.pick_suitable_parser(version=bundle_context.contract_version, parsers=self.parsers)
         return parser.parse_scripts(
             scripts=data,
             template_path=template_path,
-            action_allow_to_terminate=action_allow_to_terminate,
+            propagate=propagate,
             mode="upgrade",
         )
 
@@ -175,13 +171,13 @@ class BundleService:
         data: list[dict],
         bundle_context: BundleContext,
         template_path: Path,
-        action_allow_to_terminate: bool,
+        propagate: parsing.ActionPropagate,
     ) -> JobSpecV1:
         parser = parsing.pick_suitable_parser(version=bundle_context.contract_version, parsers=self.parsers)
         return parser.parse_scripts(
             scripts=data,
             template_path=template_path,
-            action_allow_to_terminate=action_allow_to_terminate,
+            propagate=propagate,
             mode="wizard",
         )
 

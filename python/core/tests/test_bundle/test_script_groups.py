@@ -25,13 +25,14 @@ from core.action.types import (
     GroupSpec,
     JobDetails,
     JobSpecV1,
+    RunOptions,
     ScriptSpec,
     SimpleInternalScript,
 )
 from core.bundle._definitions import DefinitionsMap
 from core.bundle._errors import BundleParsingError, BundleValidationError
 from core.bundle._parsing import v_2_1
-from core.bundle._parsing.types import RootEntry
+from core.bundle._parsing.types import ActionPropagate, RootEntry
 from core.bundle._parsing.v_2_1.scripts import ClusterEntry, detect_entry_kind
 from core.bundle._parsing.v_2_1.targets import ADCMVenv, MainVenv
 from core.bundle._validate import check_actions, check_upgrades
@@ -350,7 +351,10 @@ class TestScriptGroupsParsing(TestCase):
 
     def parse_action_scripts(self, scripts: list[dict]) -> JobSpecV1:
         return self.parser.parse_scripts(
-            scripts, template_path=FILE_IN_ROOT, action_allow_to_terminate=False, mode="action"
+            scripts,
+            template_path=FILE_IN_ROOT,
+            propagate=ActionPropagate(is_terminatable=False, run_options=RunOptions()),
+            mode="action",
         )
 
     def test_groups_in_root_entries_success(self) -> None:
@@ -382,7 +386,10 @@ class TestScriptGroupsParsing(TestCase):
         for mode, scripts, expected in cases:
             with self.subTest(mode):
                 spec = self.parser.parse_scripts(
-                    scripts, template_path=FILE_IN_ROOT, action_allow_to_terminate=False, mode=mode
+                    scripts,
+                    template_path=FILE_IN_ROOT,
+                    propagate=ActionPropagate(is_terminatable=False, run_options=RunOptions()),
+                    mode=mode,
                 )
 
                 self.assertEqual(spec, expected)
@@ -392,7 +399,10 @@ class TestScriptGroupsParsing(TestCase):
 
         # rendered scripts
         spec = self.parser.parse_scripts(
-            grouped_scripts(), template_path=FILE_IN_ROOT, action_allow_to_terminate=True, mode="action"
+            grouped_scripts(),
+            template_path=FILE_IN_ROOT,
+            propagate=ActionPropagate(is_terminatable=True, run_options=RunOptions()),
+            mode="action",
         )
         self.assertEqual(spec, expected)
 
@@ -519,7 +529,10 @@ class TestScriptGroupsValidation(TestCase):
             case "rendered upgrade":
                 # rendered scripts are checked right after parsing
                 self.parser.parse_scripts(
-                    [*scripts, switch], template_path=FILE_IN_ROOT, action_allow_to_terminate=False, mode="upgrade"
+                    [*scripts, switch],
+                    template_path=FILE_IN_ROOT,
+                    propagate=ActionPropagate(is_terminatable=False, run_options=RunOptions()),
+                    mode="upgrade",
                 )
                 return
             case "cluster action":

@@ -1,0 +1,92 @@
+- type: cluster
+  name: cool
+  version: 1
+  contract_version: "2.1"
+  venv: "2.16"
+
+  config: &c1
+  - name: field
+    type: string
+    default: "kek"
+  - name: nice
+    type: group
+    subs:
+    - name: one
+      type: integer
+      default: 3
+
+  actions:
+    dynamic:
+      masking: {}
+      run_options: &opts
+        inventory_rules:
+          exclude:
+          - "cluster"
+          - "services/worst/config/nice"
+      scripts_template:
+        engine:
+          type: jinja2
+        file:
+          path: ./scripts.yaml
+      
+    magic:
+      masking: {}
+      run_options: *opts
+      scripts:
+      - &sc
+        name: grandkid
+        script: nothing.yaml
+        script_type: ansible
+      - <<: *sc
+        name: own_empty
+        run_options:
+          inventory_rules:
+            exclude: []
+      - <<: *sc
+        name: own_override
+        run_options:
+          inventory_rules:
+            exclude:
+            - "services/heretostand/keepgoing/config"
+                
+- type: service
+  name: worst
+  version: "423.124"
+
+  config: &c2
+  - name: awesome
+    type: string
+    default: "kek"
+  - name: nice
+    type: selection_group
+    default: one
+    subs:
+    - name: one
+      type: group
+      subs:
+      - name: goes
+        type: boolean
+        default: true
+      - name: where
+        type: string
+        default: "there"
+    - name: another
+      type: group
+      subs:
+      - name: stands
+        type: boolean
+        default: false
+
+  components:
+    okayish:
+      config: *c1
+
+- type: service
+  name: heretostand
+  version: 2
+
+  components:
+    keepgoing:
+      config: *c1
+    imnothereforu:
+      config: *c2
