@@ -11,15 +11,25 @@
 # limitations under the License.
 
 
+from core.config import ConfigOperationError
+from core.config._pattern_validators import PossiblyEncryptedPatternValidator
+from core.config._secrets import AnsibleSecrets
 from core.config._spec import FullSpec
 from core.config._spec.parameters import (
     Activation,
+    ExtraProperties,
     ParameterGroup,
     Selection,
     StringParameter,
 )
 from core.config._types import Attributes, Configuration, ConfigValues
-from core.config._validate import Violations, validate_configuration_is_consistent
+from core.config._validate import (
+    AlwaysPassValidator,
+    Validators,
+    Violations,
+    validate_configuration_is_consistent,
+    validate_values_are_correct,
+)
 from core.result import Fail, Success
 from core.tests.test_config.utils import (
     ConfigTestCase,
@@ -167,3 +177,29 @@ class TestValidateConfigurationIsConsistent(ConfigTestCase):
         self.expect_exactly_one_violation_for(
             result, param_is="/g/act/a/b", check_is="structure", reason_contains="expected dict"
         )
+
+
+class TestValidateValuesAreCorrect(ConfigTestCase):
+    def test_corrupted_secret_pattern_raises_error_with_field_name(self):
+        spec = FullSpec.from_parameters(
+            StringParameter(
+                identifier=name_id("secret"),
+                pattern=r"^\d*$",
+                extra=ExtraProperties(display_name="My Secret"),
+            )
+        )
+        secrets = AnsibleSecrets(secret="test-secret")
+        corrupted = "$ANSIBLE_VAULT;1.1;AES256\n0"
+
+        with self.assertRaises(ConfigOperationError) as err:
+            validate_values_are_correct(
+                values={"/secret": corrupted},
+                specification=spec,
+                deactivated_parameters=set(),
+                validators=Validators(
+                    variant=AlwaysPassValidator(),
+                    pattern=PossiblyEncryptedPatternValidator(secrets=secrets),
+                ),
+            )
+
+        self.assertEqual(str(err.exception), "/My Secret: Failed to decrypt secret value")

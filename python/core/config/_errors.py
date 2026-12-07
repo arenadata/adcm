@@ -12,6 +12,7 @@
 
 # not meant as operation error, because in most cases is abnormal situation
 from core.errors import OperationError
+from core.types import ADCMCoreError
 
 
 class DefaultFileMissingError(FileNotFoundError):
@@ -20,6 +21,10 @@ class DefaultFileMissingError(FileNotFoundError):
         super().__init__(message)
         self.message = message
         self.parameter = parameter
+
+
+class SecretsError(ADCMCoreError):
+    """Failed to process a secret value, e.g. decrypt corrupted ciphertext."""
 
 
 class ConfigOperationError(OperationError): ...
