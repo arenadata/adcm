@@ -58,7 +58,7 @@ class BundleRenderer(Generic[CtxAT, CtxTT]):
         template: templates.Template,
         args: CtxTT,
         bundle_context: bundle.BundleContext,
-        action_allow_to_terminate: bool,
+        propagate: bundle.parsing.ActionPropagate,
     ) -> JobSpecV1:
         render_context = self.context.prepare_context_for_task(args)
 
@@ -67,10 +67,7 @@ class BundleRenderer(Generic[CtxAT, CtxTT]):
         )
 
         return self.bundle_service.parse_to_action_scripts(
-            data=data,
-            bundle_context=bundle_context,
-            template_path=template.file.path,
-            action_allow_to_terminate=action_allow_to_terminate,
+            data=data, bundle_context=bundle_context, template_path=template.file.path, propagate=propagate
         )
 
     def render_scripts_for_upgrade(
@@ -78,7 +75,7 @@ class BundleRenderer(Generic[CtxAT, CtxTT]):
         template: templates.Template,
         args: CtxTT,
         bundle_context: bundle.BundleContext,
-        action_allow_to_terminate: bool,
+        propagate: bundle.parsing.ActionPropagate,
     ) -> JobSpecV1:
         render_context = self.context.prepare_context_for_task(args)
 
@@ -90,7 +87,7 @@ class BundleRenderer(Generic[CtxAT, CtxTT]):
             data=data,
             bundle_context=bundle_context,
             template_path=template.file.path,
-            action_allow_to_terminate=action_allow_to_terminate,
+            propagate=propagate,
         )
 
     def render_scripts_for_wizard(
@@ -98,7 +95,7 @@ class BundleRenderer(Generic[CtxAT, CtxTT]):
         template: templates.Template,
         args: CtxTT,
         bundle_context: bundle.BundleContext,
-        action_allow_to_terminate: bool,
+        propagate: bundle.parsing.ActionPropagate,
     ) -> JobSpecV1:
         render_context = self.context.prepare_context_for_task(args)
 
@@ -107,10 +104,7 @@ class BundleRenderer(Generic[CtxAT, CtxTT]):
         )
 
         return self.bundle_service.parse_to_wizard_scripts(
-            data=data,
-            bundle_context=bundle_context,
-            template_path=template.file.path,
-            action_allow_to_terminate=action_allow_to_terminate,
+            data=data, bundle_context=bundle_context, template_path=template.file.path, propagate=propagate
         )
 
     def render_wizard_stages(

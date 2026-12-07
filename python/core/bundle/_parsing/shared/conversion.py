@@ -20,7 +20,16 @@ from pydantic import TypeAdapter
 import yaml
 
 from core import action, config
-from core.action.types import ExecutionStyle, GroupSpec, JobDetails, JobSpecV1, Script, ScriptSpec
+from core.action.types import (
+    ExecutionStyle,
+    GroupSpec,
+    InventoryRules,
+    JobDetails,
+    JobSpecV1,
+    RunOptions,
+    Script,
+    ScriptSpec,
+)
 from core.bundle._definitions import (
     ActionAvailability,
     ActionDefinition,
@@ -226,6 +235,7 @@ def _extract_action(entity, context):
     _fill_value(result, entity, "config_template", cast=partial(_to_template_with_normalized_path, context=context))
     _fill_value(result, entity, "scripts_template", cast=partial(_to_template_with_normalized_path, context=context))
     _fill_value(result, entity, "wizard_template", cast=partial(_to_template_with_normalized_path, context=context))
+    _fill_value(result, entity, "run_options", cast=_to_run_options_action)
 
     _patch_display_name(result, entity)
 
@@ -238,14 +248,14 @@ def _extract_scripts(entity: dict, context: dict) -> JobSpecV1 | None:
         return None
 
     try:
-        return JobSpecV1.from_entries(*_to_spec_entries(entries=scripts, group_levels=(), context=context))
+        return JobSpecV1.from_entries(*_to_spec_entries(entries=scripts, group_levels=(), context=context, task=entity))
     except DuplicateSpecEntryError as err:
         message = f"Jobs are defined incorrectly: {err}"
         raise BundleParsingError(message) from err
 
 
 def _to_spec_entries(
-    entries: list[dict], group_levels: tuple[LevelSpecKey, ...], context: dict
+    entries: list[dict], group_levels: tuple[LevelSpecKey, ...], context: dict, task: dict
 ) -> Iterator[ScriptSpec | GroupSpec]:
     # groups are keyed by their names, while scripts are by "<position>-<name>", where position is the index
     # among entries of the same level (it keeps keys unique for repeated names) and every key separator in the name
@@ -262,15 +272,16 @@ def _to_spec_entries(
                 names=Names(internal=name, display=entry.get("display_name") or name),
                 type=ExecutionStyle(style),
             )
-            yield from _to_spec_entries(entries=entry["scripts"], group_levels=own_levels, context=context)
+            yield from _to_spec_entries(entries=entry["scripts"], group_levels=own_levels, context=context, task=task)
             continue
 
         level_key = LevelSpecKey(f"{position}-{entry['name'].replace(KEY_SEPARATOR, '_')}")
         key = level_keys_to_full_key((*group_levels, level_key))
-        yield _to_script_spec(key=key, script=entry, context=context)
+
+        yield _to_script_spec(key=key, script=entry, context=context, task=task)
 
 
-def _to_script_spec(key: FullSpecKey, script: dict, context: dict) -> ScriptSpec:
+def _to_script_spec(key: FullSpecKey, script: dict, context: dict, task: dict) -> ScriptSpec:
     script_type = action.ScriptType(script["script_type"])
     on_fail = _flatten_on_fail(script)
 
@@ -291,7 +302,10 @@ def _to_script_spec(key: FullSpecKey, script: dict, context: dict) -> ScriptSpec
             multi_state_set=tuple(on_fail["multi_state_on_fail_set"]),
             multi_state_unset=tuple(on_fail["multi_state_on_fail_unset"]),
         ),
-        details=JobDetails(terminatable=_is_terminatable(script_type=script_type)),
+        details=JobDetails(
+            run_options=_to_run_options(entity=script, parent_task=task),
+            terminatable=_is_terminatable(script_type=script_type),
+        ),
     )
 
 
@@ -311,6 +325,31 @@ def _is_terminatable(script_type: action.ScriptType) -> bool:
     # Internal scripts are performed by ADCM itself, there's no process to terminate.
     # `allow_to_terminate` is deprecated: non-internal scripts are always terminatable.
     return script_type != action.ScriptType.INTERNAL
+
+
+def _to_run_options(entity: dict, parent_task: dict | None) -> RunOptions:
+    # Not an ergonomic solution, but that can be said about all of conversion mechanism.
+    # Be alert about defaults in `RunOptions` and assumptions on what fields are required by parsing.
+    key = "run_options"
+    node = entity.get(key)
+
+    # Current parsing doesn't allow empty node => checked broadly, not `is not None`
+    if not node:
+        if parent_task:
+            return _to_run_options(parent_task, None)
+
+        return RunOptions()
+
+    return RunOptions(inventory_rules=_to_inventory_rules(node))
+
+
+def _to_run_options_action(entity: dict) -> RunOptions:
+    # action parsing has alternative way of retrieving entity (via `_fill_value`, which bypasses `run_options` field
+    return RunOptions(inventory_rules=_to_inventory_rules(entity))
+
+
+def _to_inventory_rules(entity: dict) -> InventoryRules:
+    return InventoryRules(exclude=entity["inventory_rules"]["exclude"])
 
 
 def _extract_config(entity: dict, context: dict) -> tuple[ConfigDefinition, list[ParameterKey]] | tuple[None, None]:

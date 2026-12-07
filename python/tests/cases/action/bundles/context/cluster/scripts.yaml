@@ -1,0 +1,15 @@
+- &sc
+  name: grandkid
+  script: nothing.yaml
+  script_type: ansible
+- <<: *sc
+  name: own_empty
+  run_options:
+    inventory_rules:
+      exclude: []
+- <<: *sc
+  name: own_override
+  run_options:
+    inventory_rules:
+      exclude:
+      - "services/heretostand/keepgoing/config"

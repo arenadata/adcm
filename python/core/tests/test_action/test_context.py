@@ -10,9 +10,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from copy import deepcopy
 from unittest import TestCase
 
-from unittest_parametrize import ParametrizedTestCase, parametrize
+from unittest_parametrize import ParametrizedTestCase, param, parametrize
 
 from core.action._context.groups import (
     GroupOverrides,
@@ -21,7 +22,7 @@ from core.action._context.groups import (
     prepare_hosts_by_key,
     prepare_vars_by_key,
 )
-from core.action._context.operations import prepare_groups_for_host_groups
+from core.action._context.operations import exclude_nodes_from_inventory_inplace, prepare_groups_for_host_groups
 from core.action._context.types import ConfigHostGroupInfo
 from core.cluster import ClusterTopology, ComponentTopology, ServiceTopology
 from core.config import Configuration
@@ -500,3 +501,112 @@ class TestPrepareGroupsForHostGroups(TestCase):
         )
 
         self.assertDictEqual(actual, expected)
+
+
+class TestExcludeNodesFromInventoryInplace(ParametrizedTestCase, TestCase):
+    @parametrize(
+        "source",
+        (
+            param({}, id="empty"),
+            param({"all": {}}, id="only_all"),
+            param(
+                {"all": {"children": {}, "hosts": {}}},
+                id="some_first_level",
+            ),
+            param(
+                {"all": {"children": {}, "vars": {}, "hosts": {}}},
+                id="only_first_level",
+            ),
+            param(
+                {"all": {"children": []}},
+                id="incorrect_child_type",
+            ),
+            param(
+                {"all": {"children": {"x": []}}},
+                id="incorrect_inner_child_type",
+            ),
+        ),
+    )
+    def test_missing_safe_no_break_unchanged(self, source: dict):
+        expected = deepcopy(source)
+
+        result = exclude_nodes_from_inventory_inplace(source, ["whatever", "all", "all/children"])
+
+        self.assertDictEqual(result, expected)
+        self.assertIs(result, source)
+
+    def test_type_no_error_on_non_dict_node_type(self):
+        # incorrect type errors are ignored on all levels, even if it's not a correct inventory
+        source = {"all": []}
+        result = exclude_nodes_from_inventory_inplace(source, ["whatever"])
+        self.assertDictEqual(result, {"all": []})
+
+    def test_case_sensitive(self):
+        result = exclude_nodes_from_inventory_inplace({"all": {"vars": {"x": 1, "X": 3, "y": 12}}}, ["x"])
+
+        self.assertDictEqual(result, {"all": {"vars": {"X": 3, "y": 12}}})
+
+    def test_correct_cleanup(self):
+        to_delete = [
+            "delete",
+            "notexist",
+            "nested/remove",
+            "nested/notexist",
+            "sel/ch2/x",
+        ]
+        source = {
+            "all": {
+                "delete": {"delete": {}},
+                "control": {"x": {}, "empty": {}},
+                "children": {
+                    "delete": {"vars": {"untouched": "whatever"}},
+                    "some": {"vars": {"delete": {"x": 3}}},
+                    "buddy": {"hosts": {"h1": {"x": 2, "delete": 2}}},
+                    "once": {},
+                    "selection_like_1": {"vars": {"sel": {"ch1": {"x": 2, "y": 3}, "ch2": None}}},
+                    "selection_like_2": {"vars": {"sel": {"ch1": None, "ch2": {"x": 2, "y": 3}}}},
+                },
+                "vars": {
+                    "remove": "haha",
+                    "delete": [],
+                    "x": ["1"],
+                    "stay": {"s": ["1", "2"]},
+                    "nested": {"remove": 4, "stay": "delete"},
+                },
+                "hosts": {
+                    "the": {},
+                    "world": {},
+                    "...": {"delete": {"me": 4}},
+                },
+            }
+        }
+        expected = {
+            "all": {
+                "delete": {"delete": {}},
+                "control": {"x": {}, "empty": {}},
+                "children": {
+                    "delete": {"vars": {"untouched": "whatever"}},
+                    "some": {"vars": {}},
+                    "buddy": {"hosts": {"h1": {"x": 2}}},
+                    "once": {},
+                    "selection_like_1": {"vars": {"sel": {"ch1": {"x": 2, "y": 3}, "ch2": None}}},
+                    "selection_like_2": {"vars": {"sel": {"ch1": None, "ch2": {"y": 3}}}},
+                },
+                "vars": {
+                    "remove": "haha",
+                    "x": ["1"],
+                    "stay": {"s": ["1", "2"]},
+                    "nested": {"stay": "delete"},
+                },
+                "hosts": {
+                    "the": {},
+                    "world": {},
+                    "...": {},
+                },
+            }
+        }
+
+        actual = exclude_nodes_from_inventory_inplace(source, to_delete)
+
+        self.assertDictEqual(actual, expected)
+        self.assertIs(actual, source)

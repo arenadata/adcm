@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Literal, Protocol, TypeAlias
 
 from core import action, mapping
-from core.action.types import JobSpecV1
+from core.action.types import JobSpecV1, RunOptions
 from core.bundle._definitions import ConfigDefinition, DefinitionsMap
 from core.bundle._types import ComponentKey, ContractVersionTag, VersionInfo
 
@@ -35,6 +35,12 @@ class RootEntry:
     full_path_to_file: Path
 
 
+@dataclass(slots=True)
+class ActionPropagate:
+    is_terminatable: bool
+    run_options: RunOptions
+
+
 class BundleParser(Protocol):
     def parse_root_entries(self, entries: Iterable[RootEntry], bundle_root: Path) -> DefinitionsMap: ...
 
@@ -49,7 +55,7 @@ class BundleParser(Protocol):
         self,
         scripts: list[dict],
         template_path: Path,
-        action_allow_to_terminate: bool,
+        propagate: ActionPropagate,
         mode: Literal["action", "upgrade", "wizard"],
     ) -> JobSpecV1: ...
 

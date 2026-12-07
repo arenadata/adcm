@@ -18,6 +18,7 @@ from typing import Any, Final, Protocol, TypeAlias
 
 from core.config import _yspec, spec
 from core.config._config import detect_active_groups
+from core.config._errors import ConfigOperationError, SecretsError
 from core.config._names import is_part_of_group, join_level_name_with_group_name, level_names_to_full_name
 from core.config._types import (
     Change,
@@ -175,7 +176,10 @@ def validate_values_are_correct(
                 if not isinstance(value, str):
                     _add_type_violation(name=name, allowed="string", errors=errors)
                 elif pattern is not None:
-                    matches_pattern = validators.pattern.is_match(value=value, pattern=pattern)
+                    try:
+                        matches_pattern = validators.pattern.is_match(value=value, pattern=pattern)
+                    except SecretsError as e:
+                        raise ConfigOperationError(f"{specification.get_full_display_name(name)}: {e}") from e
                     if not matches_pattern:
                         _add_value_violation(name=name, reason=f'does not match pattern: "{pattern}"', errors=errors)
 
