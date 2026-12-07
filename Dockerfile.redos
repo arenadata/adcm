@@ -49,6 +49,7 @@ RUN --mount=from=ghcr.io/astral-sh/uv,source=/uv,target=/bin/uv \
     uv venv -p 3.12 ${ADCM_VENV} && \
     uv sync --group run --locked
 
+RUN /python/cpython-3.12-linux-x86_64-gnu/bin/python3.12 -m pip uninstall -y --break-system-packages pip
 
 # Only ADCM's own dependencies are layered onto each tree. They are needed because the
 # arenadata.adcm plugins run under these interpreters and import adcm/cm, which pulls Django.
