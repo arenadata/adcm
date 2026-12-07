@@ -842,6 +842,52 @@ class TestServiceConfig(ADCMDjangoAPISuite):
         service_3, *_ = self.uc.add_services_to_cluster(names=["service_3_manual_add"], cluster=self.cluster_1)
         self.assertIsNone(service_3.config)
 
+    def test_save_corrupted_secret_value_fail(self):
+        service, *_ = self.uc.add_services_to_cluster(names=["adcm_7586"], cluster=self.cluster_1)
+
+        response = self.client.v2[service, CONFIGS, service.config.current].get()
+        self.assertEqual(response.status_code, HTTP_200_OK)
+
+        config = response.json()["config"]
+        adcm_meta = response.json()["adcmMeta"]
+
+        encrypted_value = config["sfile_default"]
+        self.assertTrue(encrypted_value.startswith("$ANSIBLE_VAULT"))
+
+        config["sfile_default"] = encrypted_value + "0"
+
+        expected_response = {
+            "code": "CONFIG_OPERATION_ERROR",
+            "level": "error",
+            "desc": "/sfile_default: Failed to decrypt secret value",
+        }
+        response = self.client.v2[service, CONFIGS].post(data={"config": config, "adcmMeta": adcm_meta})
+
+        self.assertEqual(response.status_code, HTTP_409_CONFLICT)
+        self.assertDictEqual(response.json(), expected_response)
+
+    def test_save_corrupted_secret_with_pattern_fail(self):
+        service, *_ = self.uc.add_services_to_cluster(names=["adcm_8325_secrets_config"], cluster=self.cluster_1)
+
+        response = self.client.v2[service, CONFIGS, service.config.current].get()
+        self.assertEqual(response.status_code, HTTP_200_OK)
+
+        config = response.json()["config"]
+        adcm_meta = response.json()["adcmMeta"]
+
+        encrypted_value = ansible_encrypt_and_format(msg="123")
+        config["patterned_secrettext"] = encrypted_value + "0"
+
+        expected_response = {
+            "code": "CONFIG_OPERATION_ERROR",
+            "level": "error",
+            "desc": "/patterned_secrettext: Failed to decrypt secret value",
+        }
+        response = self.client.v2[service, CONFIGS].post(data={"config": config, "adcmMeta": adcm_meta})
+
+        self.assertEqual(response.status_code, HTTP_409_CONFLICT)
+        self.assertDictEqual(response.json(), expected_response)
+
     def test_schema(self):
         response = self.client.v2[self.service_1, CONFIG_SCHEMA].get()
         self.assertEqual(response.status_code, HTTP_200_OK)
