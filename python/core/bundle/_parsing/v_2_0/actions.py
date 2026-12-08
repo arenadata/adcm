@@ -13,8 +13,9 @@
 from dataclasses import dataclass
 from typing import Annotated, Any, Generic, Literal, TypeVar
 
-from pydantic import AfterValidator, BeforeValidator, Field, StrictBool, model_validator
+from pydantic import AfterValidator, BeforeValidator, Field, StrictBool, ValidationInfo, model_validator
 
+from core.bundle._parsing.context import ParsingContext
 from core.bundle._parsing.shared.config import ConfigAsListDictOrNoneNoDuplicates
 from core.bundle._parsing.shared.validation import (
     forbidden_mm_actions,
@@ -210,6 +211,19 @@ class _ActionBase:
             raise ValueError('Action uses "on_success/on_fail" states without "masking"')
 
         return data
+
+    @model_validator(mode="before")
+    @classmethod
+    def set_context_for_config_of(cls, data: Any, info: ValidationInfo[ParsingContext]):
+        info.context.config.of = "action-like"
+        return data
+
+    @model_validator(mode="after")
+    def restore_context_for_config_of(self, info: ValidationInfo[ParsingContext]):
+        # For now, it's safe to assume that it was "object" beforehand,
+        # so just "restore" to it after parsing of children.
+        info.context.config.of = "object"
+        return self
 
 
 @dataclass(slots=True)
