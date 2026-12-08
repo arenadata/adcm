@@ -45,6 +45,7 @@ from core.bundle._definitions import (
 )
 from core.bundle._errors import BundleParsingError, BundleValidationError
 from core.bundle._parsing import check_adcm_min_version, extract_parsing_meta, v_2_1
+from core.bundle._parsing.context import ConfigContext, ParsingContext
 from core.bundle._parsing.shared.targets import ActionWizardStages
 from core.bundle._parsing.types import ActionPropagate, BundleParser, RootEntry, VersionTag
 from core.bundle._parsing.v_2_0.actions import ClusterObjectAction, ConfigApplyInternalScript
@@ -252,6 +253,16 @@ class _TestTemplate:
 
             self.assertIn("woo", err.exception.error)
             self.assertIn("extra_forbidden", err.exception.error)
+
+        def test_enable_outdated_config_in_dynamic_config(self):
+            data = [{"name": "a", "type": "string", "enable_outdated_config": True}]
+
+            with self.assertRaises(BundleParsingError) as err:
+                self.parser.parse_config(config=data, bundle_root=Path(), template_path=Path())
+
+            self.assertIn("enable_outdated_config", err.exception.error)
+            self.assertIn("Fields not allowed in context of", err.exception.error)
+            self.assertIn("value_error", err.exception.error)
 
         def test_incorrect_type_field_in_dynamic_config(self):
             data = [{"name": True, "type": "string"}]
@@ -1664,7 +1675,9 @@ class TestWizardSchema(TestCase):
         """
         with self.assertRaises(ValidationError) as err:
             parsed_data = yaml.safe_load(yaml_input)
-            TypeAdapter(ClusterObjectAction).validate_python(parsed_data)
+            TypeAdapter(ClusterObjectAction).validate_python(
+                parsed_data, context=ParsingContext(config=ConfigContext(of="action-like"))
+            )
 
         # jinja2 templates have no "entrypoint" field at all now, so this is
         # rejected structurally rather than via a dedicated error message
@@ -1925,6 +1938,27 @@ class TestBundleDefinitionConversion(TestCase):
         result = self.parse([raw, cluster], path="inner")
 
         self.assertEqual(result[("service", "strange")].actions, actions)
+
+    def test_config_inside_action_forbids_enable_outdated_config(self):
+        raw = {
+            "type": "cluster",
+            "contract_version": CONTRACT_VERSION,
+            "venv": MAIN_VENV,
+            "name": "aaa",
+            "version": "aa.bb",
+            "actions": {
+                "a": {
+                    "config": [{"name": "wow", "type": "string", "enable_outdated_config": False}],
+                    "scripts": [{"name": "a", "script": "o", "script_type": "ansible"}],
+                }
+            },
+        }
+
+        with self.assertRaises(BundleParsingError) as err:
+            self.parse([raw], path="")
+
+        self.assertIn("enable_outdated_config", err.exception.error)
+        self.assertIn("Fields not allowed in context of", err.exception.error)
 
     def test_config(self):
         raw = {
