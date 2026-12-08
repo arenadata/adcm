@@ -15,6 +15,7 @@ from typing import Literal, Protocol, TypeAlias, overload
 
 from core.config import spec
 from core.config._types import (
+    CompareCandidateSource,
     Configuration,
     ConfigurationExtraInfo,
     ConfigurationWithInfo,
@@ -26,6 +27,7 @@ from core.types import (
     ActionDescriptor,
     ADCMCoreType,
     ADCMHostGroupType,
+    ConfigHostGroupDesc,
     ConfigID,
     CoreObjectDescriptor,
     Descriptor,
@@ -121,6 +123,10 @@ class ConfigRepoI(Protocol):
     def retrieve_configs_with_revision(
         self, objects: dict[ADCMCoreType, set[ObjectID]]
     ) -> dict[CoreObjectDescriptor, ConfigID]: ...
+
+    def retrieve_compare_candidates(
+        self, target: CoreObjectDescriptor | ConfigHostGroupDesc
+    ) -> list[CompareCandidateSource]: ...
 
     # change
 

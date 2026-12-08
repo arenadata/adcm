@@ -21,6 +21,7 @@ SELECTOR_OBJECT_ORDER: dict[str, int] = {
     ADCMCoreType.PROVIDER.value: 4,
     ADCMCoreType.HOST.value: 5,
     "action_host_group": 6,
+    "config_host_group": 7,
 }
 
 

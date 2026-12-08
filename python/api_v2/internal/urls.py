@@ -13,6 +13,7 @@
 from django.urls import path
 
 from api_v2.internal.views import (
+    CompareCandidatesView,
     StatusCheckerTokenViewSet,
     StatusServerUpdateView,
     TaskExecutionPlanViewSet,
@@ -29,5 +30,10 @@ urlpatterns = [
         "unstable/tasks/<int:pk>/execution-plan/",
         TaskExecutionPlanViewSet.as_view({"get": "retrieve"}),
         name="task-execution-plan",
+    ),
+    path(
+        "unstable/configs/compare-candidates/",
+        CompareCandidatesView.as_view({"post": "create"}),
+        name="compare-candidates",
     ),
 ]
