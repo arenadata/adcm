@@ -14,7 +14,7 @@ from pathlib import Path
 
 from core.types import ADCMHostGroupType
 from djangorestframework_camel_case.util import camelize
-from rbac.models import Group, Role, User
+from rbac.models import Group, Role
 from rbac.services.policy import policy_create
 from rbac.services.role import role_create
 from tests.base import WithPreparedFSAndInitADCM
@@ -74,10 +74,6 @@ class TestEventIsSent(django.test.TransactionTestCase, WithPreparedFSAndInitADCM
             "api_v2.generic.config_host_group.views.send_object_update_event": (
                 self.host_group,
                 {"name": "new_name"},
-            ),
-            "rbac.services.user.send_object_update_event": (
-                User.objects.first(),
-                {"first_name": "new_name"},
             ),
             "rbac.services.group.send_object_update_event": (
                 self.group,

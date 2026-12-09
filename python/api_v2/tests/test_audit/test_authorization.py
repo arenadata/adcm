@@ -18,7 +18,6 @@ from core.legacy.rbac.dto import UserUpdateDTO
 from rbac.models import User
 from rbac.services.user import perform_user_update_as_superuser
 from rest_framework.status import HTTP_200_OK, HTTP_401_UNAUTHORIZED, HTTP_404_NOT_FOUND
-from tests.dependencies import SkipStatusScenarios
 from tests.suites import ADCMDjangoAPISuite
 from unittest_parametrize import param, parametrize
 
@@ -69,7 +68,6 @@ class TestAuthorizationAudit(ADCMDjangoAPISuite):
             ),
             new_password="newtestpassword",
             new_user_groups=None,
-            status_scenarios=SkipStatusScenarios(cluster_service=None, concern_repo=None),
         )
 
         self.client.defaults["HTTP_AUTHORIZATION"] = f"Token {token}"
