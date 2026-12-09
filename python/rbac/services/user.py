@@ -11,12 +11,10 @@
 # limitations under the License.
 
 from collections.abc import Iterable
-from functools import partial
 from operator import attrgetter
 from typing import Any
 
 from cm.legacy.services.adcm import retrieve_password_requirements
-from cm.transition.status import StatusScenarios
 from core.errors import NotFoundError
 from core.legacy.rbac.dto import UserCreateDTO, UserUpdateDTO
 from core.legacy.rbac.errors import UpdateLDAPUserError
@@ -30,10 +28,9 @@ from core.legacy.rbac.operations import (
     update_user_password,
 )
 from core.legacy.rbac.types import GroupBasicInfo, GroupID, SourceType, UserBasicInfo, UserID
-from core.types import RBACCoreType, ShortObjectInfo
+from core.types import ShortObjectInfo
 from django.db.models import F
-from django.db.transaction import atomic, on_commit
-from djangorestframework_camel_case.util import camelize
+from django.db.transaction import atomic
 from rest_framework.authtoken.models import Token
 
 from rbac.models import Group, User
@@ -156,20 +153,16 @@ def perform_user_update_as_superuser(
     update_data: UserUpdateDTO,
     new_password: str | None,
     new_user_groups: set[GroupID] | None,
-    status_scenarios: StatusScenarios,
 ):
     return _perform_user_update(
         user_id=user_id,
         update_data=update_data,
         new_password=new_password,
         new_user_groups=new_user_groups,
-        status_scenarios=status_scenarios,
     )
 
 
-def perform_regular_user_update(
-    user_id: UserID, update_data: UserUpdateDTO, status_scenarios: StatusScenarios
-) -> UserID:
+def perform_regular_user_update(user_id: UserID, update_data: UserUpdateDTO) -> UserID:
     # users can't change `is_superuser` flag if is not superuser themselves,
     # so we need to nullify it here
     update_data.is_superuser = None
@@ -179,7 +172,6 @@ def perform_regular_user_update(
         update_data=update_data,
         new_password=None,
         new_user_groups=None,
-        status_scenarios=status_scenarios,
     )
 
 
@@ -207,7 +199,6 @@ def _perform_user_update(
     update_data: UserUpdateDTO,
     new_password: str | None,
     new_user_groups: set[GroupID] | None,
-    status_scenarios: StatusScenarios,
 ) -> UserID:
     users = tuple(UserDB.get_users_info(ids=[user_id]))
     if not users:
@@ -233,14 +224,5 @@ def _perform_user_update(
             current_groups = set(map(attrgetter("id"), GroupDB.get_user_groups(user_id=user_id)))
             add_user_to_groups(user_id=user_id, groups=new_user_groups - current_groups, db=GroupDB)
             remove_user_from_groups(user_id=user_id, groups=current_groups - new_user_groups, db=GroupDB)
-
-        on_commit(
-            func=partial(
-                status_scenarios.send_object_update_event,
-                obj_id=user_id,
-                obj_type=RBACCoreType.USER.value,
-                changes=dict(camelize(update_data.model_dump())),
-            )
-        )
 
     return user_id
