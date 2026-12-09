@@ -108,7 +108,7 @@ class ConfigRepo(config.ConfigRepoI):
     ) -> list[config.CompareCandidateSource]:
         target_obj = _get_compare_target_object(target=target)
         candidates_id_config_id = list(
-            _find_compare_candidates(obj=target_obj).exclude(id=target.id).values_list("id", "config_id")
+            _find_compare_candidates(obj=target_obj).order_by("id").values_list("id", "config_id")
         )
 
         config_logs_by_ref = _get_compare_config_logs_by_ref(
