@@ -54,6 +54,9 @@ MIDDLEWARE = [
     "api_v2.utils.di.DishkaMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    # Response middleware runs in reverse order, so this must be above SessionMiddleware
+    # to see the session cookie it sets.
+    "adcm.middleware.SecureSessionCookieMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
