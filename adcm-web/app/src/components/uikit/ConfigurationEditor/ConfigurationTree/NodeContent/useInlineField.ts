@@ -25,8 +25,8 @@ export const useInlineField = ({ node, fieldNodeData, onChange }: UseInlineField
   const inlineControlType = getInlinePrimitiveFieldControlType(fieldNodeData.fieldSchema);
   const isInlineField = inlineControlType !== null;
   const isEditable = isInlineField && !fieldNodeData.isReadonly;
-  const showInlineControl = isEditable || inlineControlType === 'boolean';
   const isStringField = inlineControlType === 'string';
+  const showInlineControl = isEditable || inlineControlType === 'boolean' || isStringField;
   const isNumberField = inlineControlType === 'number';
 
   const valueStyle = useMemo(
