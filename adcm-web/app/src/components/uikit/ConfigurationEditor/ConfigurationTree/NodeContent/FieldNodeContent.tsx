@@ -216,7 +216,7 @@ const FieldNodeContent = ({
           })}
           style={inlineField.valueStyle}
           data-test="node-value"
-          onClick={inlineField.isEditable ? inlineField.onValueClick : handleClick}
+          onClick={inlineField.isEditable || inlineField.isStringField ? inlineField.onValueClick : handleClick}
         >
           {inlineField.showInlineControl ? (
             <InlinePrimitiveFieldControl
