@@ -172,21 +172,29 @@ def calculate_liveness_status(
     )
     trust_gap_exceeded = time_since_previous_report >= trust_gap
 
+    if previous != current:
+        # Something's changed, need to wait more
+        return TaskLivenessStatus.ALIVE, current
+
+    # `previous` is not `None` at this point, since `None` != any current report.
+    previous = cast(TaskStateReport, previous)
+
     match current.state:
-        case TaskState.TASK_ON_WORKER | TaskState.TASK_IN_QUEUE:
+        case TaskState.TASK_ON_WORKER | TaskState.JOBS_ON_WORKER:
             return TaskLivenessStatus.ALIVE, current
 
-        case TaskState.JOBS_ON_WORKER:
-            return TaskLivenessStatus.ALIVE, current
+        case TaskState.TASK_IN_QUEUE:
+            if trust_gap_exceeded:
+                # There's nothing exactly wrong with task being in queue for too long,
+                # but for cases like termination it makes sense to act on it,
+                # so this function returns UNKNOWN as a marker for caller to (maybe) act upon.
+                # See similar case for jobs in queue.
+                return TaskLivenessStatus.UNKNOWN, previous
+
+            # Returning previous for gap-tracking purpose.
+            return TaskLivenessStatus.ALIVE, previous
 
         case TaskState.JOBS_IN_QUEUE:
-            if previous != current:
-                # Something's changed, need to wait more
-                return TaskLivenessStatus.ALIVE, current
-
-            # `previous` is not `None` at this point, since `None` != any current report.
-            previous = cast(TaskStateReport, previous)
-
             if trust_gap_exceeded:
                 # Since nothing has changed, need to see if task is on "waiting" list or all running are dead
                 suspicious_non_created = {
@@ -206,13 +214,6 @@ def calculate_liveness_status(
             return TaskLivenessStatus.ALIVE, previous
 
         case TaskState.NOTHING_ALIVE:
-            if previous != current:
-                # Something's changed, need to wait more
-                return TaskLivenessStatus.ALIVE, current
-
-            # `previous` is not `None` at this point, since `None` != any current report.
-            previous = cast(TaskStateReport, previous)
-
             if trust_gap_exceeded:
                 # Nothing's alive/changed during trust gap => consider dead.
                 return TaskLivenessStatus.DEAD, previous
@@ -252,6 +253,10 @@ class CeleryTaskMonitor(TaskMonitor):
             )
 
             self.reports_watchlist[task.id] = report_to_store
+
+            if task.status == ExecutionStatus.TERMINATING and liveness_status == TaskLivenessStatus.UNKNOWN:
+                # Most likely, termination is stuck, so makes sense to consider it dead and move through broken path.
+                liveness_status = TaskLivenessStatus.DEAD
 
             result[liveness_status].append(task)
 
