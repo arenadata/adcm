@@ -15,7 +15,11 @@ from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, Field
 
+from core.action.internal_scripts import HostGroupManageScriptParams, HostManageScriptParams
 from core.bundle._parsing.shared.validation import ensure_unique_object
+
+NonEmptyName = Annotated[str, Field(min_length=1)]
+OptionalName = Annotated[str | None, Field(min_length=1, default=None)]
 
 # HC Apply
 
@@ -107,3 +111,15 @@ class ServiceManageParams:
     services: Annotated[
         list[ServiceManageServiceItem], Field(min_length=1), AfterValidator(ensure_unique_service_names)
     ]
+
+
+# Host Manage / Host Group Manage
+
+# The arguments of these scripts are defined in `core.action.internal_scripts` and
+# validated both when a bundle is parsed and when the plan stored with a task is read
+# back, so there is one set of models instead of a parsing and a runtime copy; the
+# aliases keep the names the rest of the parsing package imports.
+
+HostManageParams = HostManageScriptParams
+
+HostGroupManageParams = HostGroupManageScriptParams
