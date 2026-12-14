@@ -32,7 +32,9 @@ TaskCompletionStatus = Literal[ExecutionStatus.SUCCESS, ExecutionStatus.FAILED, 
 # CREATED is the one unfinished status that says nothing is going on yet, so it's never "in progress"
 _IN_PROGRESS_STATUSES = frozenset(UNFINISHED_STATUSES).difference((ExecutionStatus.CREATED,))
 _FAILURE_STATUSES = frozenset((ExecutionStatus.FAILED, ExecutionStatus.BROKEN))
-_TERMINATABLE_STATUSES = frozenset({ExecutionStatus.CREATED, ExecutionStatus.SCHEDULED, ExecutionStatus.RUNNING})
+_TERMINATABLE_STATUSES = frozenset(
+    {ExecutionStatus.CREATED, ExecutionStatus.SCHEDULED, ExecutionStatus.QUEUED, ExecutionStatus.RUNNING}
+)
 
 
 def is_job_in_parallel_group(spec_key: FullSpecKey, plan: JobSpecV1) -> bool:
