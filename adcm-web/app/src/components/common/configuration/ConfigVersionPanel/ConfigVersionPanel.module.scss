@@ -1,12 +1,11 @@
 .configVersionPanel {
-  &__pagination {
-    display: inline-flex;
-    margin-bottom: 20px !important;
-  }
+  overflow: hidden auto;
+  scrollbar-gutter: stable;
+  padding-right: 8px;
 
   &__content {
     display: flex;
-    gap: 20px;
-    max-width: max-content;
+    flex-direction: column;
+    gap: 16px;
   }
 }

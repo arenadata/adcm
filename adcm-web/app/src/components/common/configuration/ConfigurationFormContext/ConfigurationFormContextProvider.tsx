@@ -3,6 +3,9 @@ import { useCallback, useState } from 'react';
 import { ConfigurationFormContextContext } from './ConfigurationFormContext.context';
 import type { ConfigurationTreeFilter } from '@uikit/ConfigurationEditor/ConfigurationEditor.types';
 
+// one-row toolbar: 32px controls + 2 * 8px Panel padding
+const defaultToolbarHeight = 48;
+
 interface ConfigurationContextProviderProps {
   children: React.ReactNode;
 }
@@ -14,6 +17,7 @@ const ConfigurationFormContextProvider: React.FC<ConfigurationContextProviderPro
     showAdvanced: false,
     showInvisible: false,
   });
+  const [toolbarHeight, setToolbarHeight] = useState(defaultToolbarHeight);
   const [areExpandedAll, setAreExpandedAll] = useState(false);
 
   const handleFilterChange = useCallback(
@@ -34,6 +38,8 @@ const ConfigurationFormContextProvider: React.FC<ConfigurationContextProviderPro
     onChangeIsValid: setIsValid,
     areExpandedAll,
     handleChangeExpandedAll,
+    toolbarHeight,
+    onChangeToolbarHeight: setToolbarHeight,
   };
 
   return (

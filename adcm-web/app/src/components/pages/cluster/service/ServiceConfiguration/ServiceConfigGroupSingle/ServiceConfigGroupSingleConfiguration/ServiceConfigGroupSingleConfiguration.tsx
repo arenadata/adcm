@@ -1,5 +1,6 @@
 import type React from 'react';
 import ConfigurationHeader from '@commonComponents/configuration/ConfigurationHeader/ConfigurationHeader';
+import ConfigurationLayout from '@commonComponents/configuration/ConfigurationLayout/ConfigurationLayout';
 import ConfigurationFormContextProvider from '@commonComponents/configuration/ConfigurationFormContext/ConfigurationFormContextProvider';
 import ConfigurationMain from '@commonComponents/configuration/ConfigurationMain/ConfigurationMain';
 import ConfigurationSubHeader from '@commonComponents/configuration/ConfigurationSubHeader/ConfigurationSubHeader';
@@ -24,15 +25,17 @@ const ServiceConfigGroupSingleConfiguration: React.FC = () => {
   const compareOptions = useServiceConfigGroupSingleConfigurationsCompare();
 
   return (
-    <div>
-      <ConfigurationHeader
-        configVersions={configVersions}
-        selectedConfigId={selectedConfigId}
-        setSelectedConfigId={setSelectedConfigId}
-        draftConfiguration={draftConfiguration}
-        compareOptions={compareOptions}
-      />
-
+    <ConfigurationLayout
+      versions={
+        <ConfigurationHeader
+          configVersions={configVersions}
+          selectedConfigId={selectedConfigId}
+          setSelectedConfigId={setSelectedConfigId}
+          draftConfiguration={draftConfiguration}
+          compareOptions={compareOptions}
+        />
+      }
+    >
       <ConfigurationFormContextProvider>
         <ConfigurationSubHeader
           onSave={onSave}
@@ -48,7 +51,7 @@ const ServiceConfigGroupSingleConfiguration: React.FC = () => {
           />
         </ConfigurationMinimap>
       </ConfigurationFormContextProvider>
-    </div>
+    </ConfigurationLayout>
   );
 };
 export default ServiceConfigGroupSingleConfiguration;
