@@ -1,0 +1,51 @@
+---
+- type: cluster
+  name: host_manage_cluster
+  version: '1.0'
+  edition: community
+  config_group_customization: true
+  allow_maintenance_mode: true
+  config: &config
+    - name: integer
+      type: integer
+      required: false
+      default: 10
+  actions:
+    action_on_cluster: &action
+      states:
+        available: any
+      scripts:
+        - name: action_on_cluster
+          script: ./playbook.yaml
+          script_type: ansible
+  contract_version: '2.1'
+  venv: '2.16'
+- type: service
+  name: service_two_components
+  version: '1.0'
+  config: *config
+  actions:
+    action_on_service: *action
+  components:
+    component_1:
+      constraint:
+        - 0
+        - +
+      config: *config
+    component_2:
+      constraint:
+        - 0
+        - +
+      config: *config
+- type: service
+  name: service_with_zero_one_component_constraint
+  version: '1.0'
+  config: *config
+  actions:
+    action_on_service: *action
+  components:
+    zero_one:
+      constraint:
+        - 0
+        - 1
+      config: *config
