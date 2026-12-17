@@ -1,4 +1,5 @@
 import type React from 'react';
+import { Link } from 'react-router-dom';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import cn from 'classnames';
 import { Tooltip } from '@uikit';
@@ -18,9 +19,11 @@ const CARD_CENTER_X = CARD_LEFT + CARD_WIDTH / 2;
 const graphActionClassName = cn('nodrag', 'nopan');
 
 export const ExecutionGraphNode = ({ id, data }: NodeProps<ExecutionGraphFlowNode>) => {
-  const { onNodeAction, onToggleExpand } = useJobExecutionGraphContext();
+  const { onNodeAction, onToggleExpand, jobId } = useJobExecutionGraphContext();
   const duration = data.duration !== null ? secondsToDuration(data.duration) : '-';
   const { isSkipEnabled, isStopEnabled } = getJobTerminateActions(data);
+  const subJobHref =
+    data.entityKind === 'job' && jobId != null ? `/jobs/${jobId}/subjobs/${data.entityKey}` : undefined;
 
   const handleSkipClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
@@ -66,9 +69,15 @@ export const ExecutionGraphNode = ({ id, data }: NodeProps<ExecutionGraphFlowNod
       <div className={cn(s.node, s[`node_${data.status}`])}>
         <JobsStatusIcon status={data.status} size={STATUS_ICON_SIZE} />
         <Tooltip label={data.title} placement="top">
-          <div className={cn(s.titleWrap, 'nodrag', 'nopan')}>
-            <span className={s.title}>{data.title}</span>
-          </div>
+          {subJobHref ? (
+            <Link to={subJobHref} className={cn(s.titleWrap, s.titleLink, 'nodrag', 'nopan', 'text-link')}>
+              <span className={s.title}>{data.title}</span>
+            </Link>
+          ) : (
+            <div className={cn(s.titleWrap, 'nodrag', 'nopan')}>
+              <span className={s.title}>{data.title}</span>
+            </div>
+          )}
         </Tooltip>
         <span className={s.duration}>{duration}</span>
         <div className={s.actions}>

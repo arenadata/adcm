@@ -13,6 +13,7 @@ export type JobExecutionGraphNodeActionPayload = {
 export type JobExecutionGraphContextOptions = {
   onNodeAction?: (payload: JobExecutionGraphNodeActionPayload) => void;
   onToggleExpand?: (nodeId: string) => void;
+  jobId?: number;
 };
 
 export const JobExecutionGraphContext =

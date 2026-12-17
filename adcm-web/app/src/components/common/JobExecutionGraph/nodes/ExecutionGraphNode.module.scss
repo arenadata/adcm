@@ -93,6 +93,11 @@ $control-size: 32px;
   overflow: hidden;
 }
 
+.titleLink {
+  text-decoration: none;
+  cursor: pointer;
+}
+
 .title {
   display: block;
   overflow: hidden;
@@ -101,7 +106,11 @@ $control-size: 32px;
   font-size: var(--caption-1-size);
   line-height: var(--line-height-200);
   font-weight: var(--weight-regular, 400);
-  color: var(--text-link-default);
+  color: var(--text-primary);
+}
+
+.titleLink .title {
+  color: inherit;
 }
 
 .duration {
