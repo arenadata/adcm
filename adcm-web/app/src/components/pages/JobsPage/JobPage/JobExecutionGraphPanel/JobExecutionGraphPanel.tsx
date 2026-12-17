@@ -4,6 +4,7 @@ import { JobExecutionGraph, useExecutionGraphNodeAction } from '@commonComponent
 import s from './JobExecutionGraphPanel.module.scss';
 
 const JobExecutionGraphPanel = () => {
+  const jobId = useStore(({ adcm }) => adcm.job.job?.id);
   const executionPlan = useStore(({ adcm }) => adcm.job.executionPlan);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const handleNodeAction = useExecutionGraphNodeAction();
@@ -24,6 +25,7 @@ const JobExecutionGraphPanel = () => {
     <div className={s.panel} data-test="job-execution-graph-panel">
       <JobExecutionGraph
         plan={executionPlan}
+        jobId={jobId}
         selectedNodeId={selectedNodeId}
         onNodeClick={handleNodeClick}
         onNodeAction={handleNodeAction}

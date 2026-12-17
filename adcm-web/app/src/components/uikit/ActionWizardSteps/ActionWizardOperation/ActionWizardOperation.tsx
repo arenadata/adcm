@@ -124,6 +124,7 @@ const ActionWizardOperation = ({ job, subJobLog, executionPlan = null }: ActionW
         <div className={s.graphPanel} data-test="wizard-job-execution-graph">
           <JobExecutionGraph
             plan={executionPlan}
+            jobId={job.id}
             selectedNodeId={selectedNodeId}
             onNodeClick={handleNodeClick}
             onNodeAction={handleNodeAction}
