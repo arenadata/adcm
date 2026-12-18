@@ -74,7 +74,7 @@ class _InventoryRules:
 
 
 @dataclass(slots=True)
-class _RunOptions:
+class RunOptions:
     inventory_rules: _InventoryRules
 
 
@@ -87,7 +87,7 @@ class _BaseScript:
     display_name: Annotated[str | None, Field(default=None)]
     allow_to_terminate: Annotated[StrictBool | None, Field(default=None)]
     on_fail: Annotated[StateActionResultSchema | str | None, Field(default=None)]
-    run_options: Annotated[_RunOptions | None, Field(default=None)]
+    run_options: Annotated[RunOptions | None, Field(default=None)]
 
 
 @dataclass(slots=True)
@@ -181,7 +181,7 @@ class _ActionBase:
     ui_options: Annotated[dict | None, Field(default=None)]
 
     allow_to_terminate: Annotated[StrictBool | None, Field(default=None)]
-    run_options: Annotated[_RunOptions | None, Field(default=None)]
+    run_options: Annotated[RunOptions | None, Field(default=None)]
 
     states: Annotated[ActionStatesSchema | None, Field(default=None)]
     masking: Masking

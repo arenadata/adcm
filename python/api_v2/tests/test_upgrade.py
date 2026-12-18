@@ -226,6 +226,10 @@ class TestUpgrade(ADCMDjangoAPISuite):
             self.cluster_1.prototype.version, self.upgrade_cluster_via_action_simple.action.prototype.version
         )
 
+    def test_run_options_parsed_to_action(self):
+        action = self.upgrade_cluster_via_action_simple.action
+        self.assertEqual(action.run_options, {"inventory_rules": {"exclude": ["whatever/can/be"]}})
+
     def test_provider_list_upgrades_success(self):
         response = self.client.v2[self.provider, "upgrades"].get()
 
