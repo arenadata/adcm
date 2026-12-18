@@ -1,7 +1,8 @@
 const lintCheck = (filenames) => {
   const preparedFilenames = filenames.map((filename) => `"${filename}"`).join(' ');
   // lint-staged runs commands without a shell, so `&&` in one string would reach biome as an argument
-  return ['yarn biome-check --staged', `yarn oxlint-check ${preparedFilenames}`];
+  // biome checks only src/**, so a commit with staged files only outside src must not fail
+  return ['yarn biome-check --staged --no-errors-on-unmatched',`yarn oxlint-check ${preparedFilenames}`];
 }
 
 export default {
