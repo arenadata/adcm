@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useHostProviderConfigGroupConfiguration } from '@pages/HostProviderPage/HostProviderConfigurationGroupSingle/HostProviderConfigGroupConfiguration/useHostProviderConfigGroupConfiguration';
 import { setBreadcrumbs } from '@store/adcm/breadcrumbs/breadcrumbsSlice';
 import ConfigurationHeader from '@commonComponents/configuration/ConfigurationHeader/ConfigurationHeader';
+import ConfigurationLayout from '@commonComponents/configuration/ConfigurationLayout/ConfigurationLayout';
 import ConfigurationFormContextProvider from '@commonComponents/configuration/ConfigurationFormContext/ConfigurationFormContextProvider';
 import ConfigurationMain from '@commonComponents/configuration/ConfigurationMain/ConfigurationMain';
 import { useHostProviderConfigGroupConfigurationsCompare } from '@pages/HostProviderPage/HostProviderConfigurationGroupSingle/HostProviderConfigGroupConfiguration/useHostProviderConfigGroupConfigurationsCompare';
@@ -46,15 +47,17 @@ const HostProviderConfigGroupConfiguration: React.FC = () => {
   }, [hostProvider, hostProviderConfigGroup, dispatch]);
 
   return (
-    <div>
-      <ConfigurationHeader
-        configVersions={configVersions}
-        selectedConfigId={selectedConfigId}
-        setSelectedConfigId={setSelectedConfigId}
-        draftConfiguration={draftConfiguration}
-        compareOptions={compareOptions}
-      />
-
+    <ConfigurationLayout
+      versions={
+        <ConfigurationHeader
+          configVersions={configVersions}
+          selectedConfigId={selectedConfigId}
+          setSelectedConfigId={setSelectedConfigId}
+          draftConfiguration={draftConfiguration}
+          compareOptions={compareOptions}
+        />
+      }
+    >
       <ConfigurationFormContextProvider>
         <ConfigurationSubHeader
           onSave={onSave}
@@ -70,7 +73,7 @@ const HostProviderConfigGroupConfiguration: React.FC = () => {
           />
         </ConfigurationMinimap>
       </ConfigurationFormContextProvider>
-    </div>
+    </ConfigurationLayout>
   );
 };
 

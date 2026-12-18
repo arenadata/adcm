@@ -7,19 +7,28 @@
   }
 }
 
-.configurationToolbar {
-  display: flex;
-  gap: 20px;
-  margin: 32px 0;
+.configurationToolbarWrapper {
+  margin-bottom: 32px;
   position: sticky;
   top: 0;
   z-index: 2;
+}
+
+.configurationToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
   backdrop-filter: blur(7px);
 
   &__search {
-    width: 53%;
-    min-width: 200px;
+    flex: 1 1 100px;
+    max-width: 53%;
     background: var(--search-input-background);
+  }
+
+  &__switch {
+    flex-shrink: 0;
+    white-space: nowrap;
   }
 
   &__buttons {

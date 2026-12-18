@@ -28,6 +28,7 @@ export type JobExecutionGraphProps = {
   onNodeMouseEnter?: (payload: { nodeId: string; data: ExecutionGraphNodeData }) => void;
   onNodeMouseLeave?: () => void;
   onNodeAction?: (payload: JobExecutionGraphNodeActionPayload) => void;
+  jobId?: number;
 };
 
 const JobExecutionGraph = ({
@@ -38,6 +39,7 @@ const JobExecutionGraph = ({
   onNodeMouseEnter,
   onNodeMouseLeave,
   onNodeAction,
+  jobId,
 }: JobExecutionGraphProps) => {
   const planStructureKey = useMemo(() => getPlanStructureKey(plan), [plan]);
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => getDefaultCollapsedIds(plan));
@@ -74,8 +76,8 @@ const JobExecutionGraph = ({
   }, []);
 
   const contextValue = useMemo(
-    () => ({ onNodeAction, onToggleExpand: handleToggleExpand }),
-    [onNodeAction, handleToggleExpand],
+    () => ({ onNodeAction, onToggleExpand: handleToggleExpand, jobId }),
+    [onNodeAction, handleToggleExpand, jobId],
   );
 
   const handleClick: NodeMouseHandler = useCallback(

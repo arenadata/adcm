@@ -5,7 +5,7 @@ This is documentation for ADCM Frontend project part
 ## Development
 
 ### Requirements
-1. Node > 20.9.x (recommend use [NVM](https://github.com/nvm-sh/nvm))
+1. Node >= 20.19 (recommend use [NVM](https://github.com/nvm-sh/nvm))
 2. yarn > v4.5.x   ([yarn v4 install](https://yarnpkg.com/getting-started/install))
 
 ### Start local Backend

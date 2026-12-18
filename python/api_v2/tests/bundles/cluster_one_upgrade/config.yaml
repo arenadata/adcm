@@ -15,6 +15,7 @@
       states: &available_any
         available: any
       description: This is upgrade!
+
     - name: upgrade_via_action_simple
       versions: *from_1_to_2
       states: *available_any
@@ -28,6 +29,9 @@
         - name: post
           script: ./playbook.yaml
           script_type: ansible
+      run_options:
+        inventory_rules:
+          exclude: ["whatever/can/be"]
     - name: upgrade_via_action_complex
       versions: *from_1_to_2
       states: *available_any

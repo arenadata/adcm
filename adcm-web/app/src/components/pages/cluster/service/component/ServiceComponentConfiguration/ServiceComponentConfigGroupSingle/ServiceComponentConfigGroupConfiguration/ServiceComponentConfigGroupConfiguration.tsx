@@ -3,6 +3,7 @@ import ConfigurationMain from '@commonComponents/configuration/ConfigurationMain
 import ConfigurationFormContextProvider from '@commonComponents/configuration/ConfigurationFormContext/ConfigurationFormContextProvider';
 import ConfigurationSubHeader from '@commonComponents/configuration/ConfigurationSubHeader/ConfigurationSubHeader';
 import ConfigurationHeader from '@commonComponents/configuration/ConfigurationHeader/ConfigurationHeader';
+import ConfigurationLayout from '@commonComponents/configuration/ConfigurationLayout/ConfigurationLayout';
 import { canSaveConfiguration } from '@commonComponents/configuration/canSaveConfiguration';
 import { useServiceComponentConfigGroupConfiguration } from './useServiceComponentConfigGroupConfiguration';
 import { useServiceComponentConfigGroupConfigurationsCompare } from './useServiceComponentConfigGroupConfigurationsCompare';
@@ -24,15 +25,17 @@ const ServiceComponentConfigGroupConfiguration: React.FC = () => {
   const compareOptions = useServiceComponentConfigGroupConfigurationsCompare();
 
   return (
-    <div>
-      <ConfigurationHeader
-        configVersions={configVersions}
-        selectedConfigId={selectedConfigId}
-        setSelectedConfigId={setSelectedConfigId}
-        draftConfiguration={draftConfiguration}
-        compareOptions={compareOptions}
-      />
-
+    <ConfigurationLayout
+      versions={
+        <ConfigurationHeader
+          configVersions={configVersions}
+          selectedConfigId={selectedConfigId}
+          setSelectedConfigId={setSelectedConfigId}
+          draftConfiguration={draftConfiguration}
+          compareOptions={compareOptions}
+        />
+      }
+    >
       <ConfigurationFormContextProvider>
         <ConfigurationSubHeader
           onSave={onSave}
@@ -48,7 +51,7 @@ const ServiceComponentConfigGroupConfiguration: React.FC = () => {
           />
         </ConfigurationMinimap>
       </ConfigurationFormContextProvider>
-    </div>
+    </ConfigurationLayout>
   );
 };
 

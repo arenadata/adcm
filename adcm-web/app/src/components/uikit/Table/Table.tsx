@@ -94,6 +94,6 @@ const TableNoData = () => <span className={s.table__textNoData}>No data</span>;
 
 const TableSpinner = () => (
   <div className={s.table__spinnerWrapper}>
-    <Spinner />
+    <Spinner size={32} />
   </div>
 );

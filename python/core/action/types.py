@@ -375,6 +375,7 @@ class TaskShortInfo:
     worker: WorkerInfo
     status: ExecutionStatus
     lock_id: ConcernID | None
+    is_blocking: bool
     action: ActionShortInfo
 
 

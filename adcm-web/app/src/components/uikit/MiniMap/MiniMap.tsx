@@ -76,7 +76,13 @@ const MiniMap = ({ scrollableWrapperRef, children, contentWrapperRef, minimapTop
 
     const scrollY = minimapCurScrollTop - contentTopOffset > 0 ? minimapCurScrollTop - contentTopOffset : 0;
     minimapWrapperRef.current.scroll(0, scrollY);
-  }, [contentWrapperRef.current, scrollableWrapperRef.current, minimapWrapperRef.current, isMinimapVisible]);
+  }, [
+    contentWrapperRef.current,
+    scrollableWrapperRef.current,
+    minimapWrapperRef.current,
+    isMinimapVisible,
+    minimapTopOffset,
+  ]);
 
   const onResize = useCallback(() => {
     updateMinimap();
@@ -160,7 +166,7 @@ const MiniMap = ({ scrollableWrapperRef, children, contentWrapperRef, minimapTop
       if (!scrollableWrapperRef.current) return;
       scrollableWrapperRef.current.removeEventListener('scroll', onResize);
     };
-  }, [scrollableWrapperRef.current]);
+  }, [scrollableWrapperRef.current, onResize]);
 
   return (
     <div className={s.minimapContainer}>

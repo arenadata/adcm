@@ -21,11 +21,13 @@ from pydantic import (
     StrictBool,
     StrictFloat,
     StrictInt,
+    ValidationInfo,
     field_validator,
     model_validator,
 )
 from typing_extensions import Self, TypedDict
 
+from core.bundle._parsing.context import ParsingContext
 from core.bundle._parsing.shared.model import BundleModel
 from core.bundle._parsing.shared.validation import convert_config, is_correct_pattern, validate_name
 
@@ -54,6 +56,19 @@ class _BaseConfigItemSchema(BundleModel):
         if read_only_specified and writable_specified:
             raise ValueError(
                 'Config entry can not have "read_only" and "writable" simultaneously',
+            )
+
+        return self
+
+    @model_validator(mode="after")
+    def forbidden_by_context(self, info: ValidationInfo[ParsingContext]):
+        # Group customization can also be put in here, but it's already been allowed for multiple versions
+        forbidden_outside_main_object = {"enable_outdated_config"}
+        if info.context.config.of != "object" and (
+            forbidden_fields := forbidden_outside_main_object.intersection(self.model_fields_set)
+        ):
+            raise ValueError(
+                f"Fields not allowed in context of {info.context.config.of}: {', '.join(sorted(forbidden_fields))}"
             )
 
         return self

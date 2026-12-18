@@ -20,6 +20,7 @@ from core import action, mapping
 from core.action.types import JobSpecV1
 from core.bundle._definitions import ConfigDefinition, DefinitionsMap
 from core.bundle._errors import BundleParsingError, convert_validation_to_bundle_error
+from core.bundle._parsing.context import ConfigContext, ParsingContext
 from core.bundle._parsing.shared.conversion import (
     detect_relative_path_to_bundle_root,
     extract_config,
@@ -90,7 +91,9 @@ class PydanticParser(BundleParser, ABC, Generic[RootT, ObjectT]):
         template_path: Path,
     ) -> ConfigDefinition:
         model_ = self._get_config_model()
-        parsed = model_.model_validate({"config": config})
+        parsed = model_.model_validate(
+            {"config": config}, context=ParsingContext(config=ConfigContext(of="action-like"))
+        )
         dumped = parsed.model_dump(exclude_unset=True, exclude_defaults=True)["config"]
 
         conversion_context = {
@@ -259,7 +262,7 @@ def parse_root_entry(definition: dict, schema_map: dict[str, type[RootT]]) -> Ro
     except KeyError as e:
         raise BundleParsingError(f'Value "{def_type}" is not allowed') from e
 
-    return core_model.model_validate(definition)
+    return core_model.model_validate(definition, context=ParsingContext(config=ConfigContext(of="object")))
 
 
 def _check_is_not_duplicate(key: BundleDefinitionKey, existing_entries: Iterable[BundleDefinitionKey]) -> None:

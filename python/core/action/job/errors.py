@@ -10,7 +10,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from core.errors import OperationError
+from core.errors import NotFoundError, OperationError
+
+
+class MissingActionError(NotFoundError): ...
 
 
 class JobOperationError(OperationError): ...

@@ -8,6 +8,8 @@ import ConfigurationSubHeader from '@commonComponents/configuration/Configuratio
 import { canSaveConfiguration } from '@commonComponents/configuration/canSaveConfiguration';
 import { useClusterPrimaryConfigurationsCompare } from '@pages/cluster/ClusterConfiguration/ClusterPrimaryConfiguration/useClusterPrimaryConfigurationsCompare';
 import ConfigurationHeader from '@commonComponents/configuration/ConfigurationHeader/ConfigurationHeader';
+import ConfigurationLayout from '@commonComponents/configuration/ConfigurationLayout/ConfigurationLayout';
+import { RequestState } from '@models/loadState';
 import ConfigurationEmptyState from '@commonComponents/configuration/ConfigurationEmptyState/ConfigurationEmptyState';
 import { useClusterPrimaryConfiguration } from './useClusterPrimaryConfiguration';
 import PermissionsChecker from '@commonComponents/PermissionsChecker/PermissionsChecker';
@@ -52,14 +54,18 @@ const ClusterPrimaryConfiguration: React.FC = () => {
       {hasNoConfiguration ? (
         <ConfigurationEmptyState />
       ) : (
-        <>
-          <ConfigurationHeader
-            configVersions={configVersions}
-            selectedConfigId={selectedConfigId}
-            setSelectedConfigId={setSelectedConfigId}
-            draftConfiguration={draftConfiguration}
-            compareOptions={compareOptions}
-          />
+        <ConfigurationLayout
+          isContentLoading={accessConfigCheckStatus === RequestState.Pending}
+          versions={
+            <ConfigurationHeader
+              configVersions={configVersions}
+              selectedConfigId={selectedConfigId}
+              setSelectedConfigId={setSelectedConfigId}
+              draftConfiguration={draftConfiguration}
+              compareOptions={compareOptions}
+            />
+          }
+        >
           <PermissionsChecker requestState={accessConfigCheckStatus}>
             <ConfigurationFormContextProvider>
               <ConfigurationSubHeader
@@ -77,7 +83,7 @@ const ClusterPrimaryConfiguration: React.FC = () => {
               </ConfigurationMinimap>
             </ConfigurationFormContextProvider>
           </PermissionsChecker>
-        </>
+        </ConfigurationLayout>
       )}
     </PermissionsChecker>
   );

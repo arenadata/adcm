@@ -1,5 +1,6 @@
 import type React from 'react';
 import ConfigurationHeader from '@commonComponents/configuration/ConfigurationHeader/ConfigurationHeader';
+import ConfigurationLayout from '@commonComponents/configuration/ConfigurationLayout/ConfigurationLayout';
 import ConfigurationFormContextProvider from '@commonComponents/configuration/ConfigurationFormContext/ConfigurationFormContextProvider';
 import ConfigurationSubHeader from '@commonComponents/configuration/ConfigurationSubHeader/ConfigurationSubHeader';
 import ConfigurationMain from '@commonComponents/configuration/ConfigurationMain/ConfigurationMain';
@@ -26,28 +27,33 @@ const SettingsConfiguration: React.FC = () => {
 
   return (
     <div className={s.settingsConfiguration}>
-      <ConfigurationHeader
-        configVersions={configVersions}
-        selectedConfigId={selectedConfigId}
-        setSelectedConfigId={setSelectedConfigId}
-        draftConfiguration={draftConfiguration}
-        compareOptions={compareOptions}
-      />
-      <ConfigurationFormContextProvider>
-        <ConfigurationSubHeader
-          onSave={onSave}
-          onRevert={onReset}
-          isViewDraft={selectedConfigId === 0}
-          canSave={canSaveConfiguration(selectedConfigId, configVersions)}
-        />
-        <ConfigurationMinimap>
-          <ConfigurationMain
-            isLoading={isConfigurationLoading}
-            configuration={selectedConfiguration}
-            onChangeConfiguration={setDraftConfiguration}
+      <ConfigurationLayout
+        versions={
+          <ConfigurationHeader
+            configVersions={configVersions}
+            selectedConfigId={selectedConfigId}
+            setSelectedConfigId={setSelectedConfigId}
+            draftConfiguration={draftConfiguration}
+            compareOptions={compareOptions}
           />
-        </ConfigurationMinimap>
-      </ConfigurationFormContextProvider>
+        }
+      >
+        <ConfigurationFormContextProvider>
+          <ConfigurationSubHeader
+            onSave={onSave}
+            onRevert={onReset}
+            isViewDraft={selectedConfigId === 0}
+            canSave={canSaveConfiguration(selectedConfigId, configVersions)}
+          />
+          <ConfigurationMinimap>
+            <ConfigurationMain
+              isLoading={isConfigurationLoading}
+              configuration={selectedConfiguration}
+              onChangeConfiguration={setDraftConfiguration}
+            />
+          </ConfigurationMinimap>
+        </ConfigurationFormContextProvider>
+      </ConfigurationLayout>
     </div>
   );
 };
