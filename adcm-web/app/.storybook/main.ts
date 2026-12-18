@@ -12,8 +12,9 @@ const config: StorybookConfig = {
     name: '@storybook/react-vite',
     options: {},
   },
-  docs: {
-    autodocs: 'tag',
+  typescript: {
+    // Storybook 8 defaults to react-docgen, which loses props of forwardRef and generic components in autodocs
+    reactDocgen: 'react-docgen-typescript',
   },
 };
 export default config;
