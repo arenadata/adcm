@@ -22,8 +22,7 @@ export const useCreateClusterHostsForm = () => {
     return hostCandidates?.map(({ name, id }) => ({ value: id, label: name }));
   }, [hostCandidates]);
 
-  const { formData, setFormData, handleChangeFormData } =
-    useForm<CreateClusterHostsPayload>(createInitialFormData());
+  const { formData, setFormData, handleChangeFormData } = useForm<CreateClusterHostsPayload>(createInitialFormData());
 
   const isValid = useMemo(() => {
     return formData.selectedHostIds.size > 0;
