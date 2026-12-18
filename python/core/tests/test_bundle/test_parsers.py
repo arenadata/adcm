@@ -2212,7 +2212,10 @@ class TestHostManage(TestCase):
     def parse(self, as_yaml: str, mode: str = "action", version: str = "2.1"):
         parser = dict(get_parsers())[version]
         return parser.parse_scripts(
-            yaml.safe_load(as_yaml), template_path=Path(), action_allow_to_terminate=False, mode=mode
+            yaml.safe_load(as_yaml),
+            template_path=Path(),
+            propagate=ActionPropagate(is_terminatable=False, run_options=RunOptions()),
+            mode=mode,
         )
 
     def test_parse_in_action_mode_success(self):
@@ -2221,7 +2224,7 @@ class TestHostManage(TestCase):
                 parsed = parser.parse_scripts(
                     yaml.safe_load(self.scripts_yaml),
                     template_path=Path(),
-                    action_allow_to_terminate=False,
+                    propagate=ActionPropagate(is_terminatable=False, run_options=RunOptions()),
                     mode="action",
                 )
 
@@ -2255,7 +2258,7 @@ class TestHostManage(TestCase):
                         parser.parse_scripts(
                             yaml.safe_load(self.scripts_yaml),
                             template_path=Path(),
-                            action_allow_to_terminate=False,
+                            propagate=ActionPropagate(is_terminatable=False, run_options=RunOptions()),
                             mode=mode,
                         )
 
