@@ -1,6 +1,7 @@
 const lintCheck = (filenames) => {
-  const preparedFilenames = filenames.join(' ');
-  return `yarn biome-check --staged && yarn oxlint-check ${preparedFilenames}`;
+  const preparedFilenames = filenames.map((filename) => `"${filename}"`).join(' ');
+  // lint-staged runs commands without a shell, so `&&` in one string would reach biome as an argument
+  return ['yarn biome-check --staged', `yarn oxlint-check ${preparedFilenames}`];
 }
 
 export default {

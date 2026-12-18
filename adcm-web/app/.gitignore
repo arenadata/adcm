@@ -35,3 +35,4 @@ dist-ssr
 !.husky
 !.editorconfig
 !.oxlintrc-precommit.json
+!.nvmrc

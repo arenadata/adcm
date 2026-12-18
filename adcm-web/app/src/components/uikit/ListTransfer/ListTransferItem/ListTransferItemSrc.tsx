@@ -4,13 +4,6 @@ import type { ListTransferItemOptions } from '@uikit/ListTransfer/ListTransfer.t
 import s from './ListTransferItem.module.scss';
 
 const ListTransferItemSrc: React.FC<ListTransferItemOptions> = ({ item: { key, label }, onReplace }) => {
-  return (
-    <Checkbox
-      className={s.listTransferItem}
-      checked={false}
-      onChange={() => onReplace(key)}
-      label={label}
-    />
-  );
+  return <Checkbox className={s.listTransferItem} checked={false} onChange={() => onReplace(key)} label={label} />;
 };
 export default ListTransferItemSrc;
