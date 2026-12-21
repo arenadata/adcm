@@ -34,7 +34,12 @@ from core.action import (
 )
 from core.action.job import JobShortFilter
 from core.action.operations import flatten_execution_plan, to_rich_jobs
-from core.action.types import ConfigApplyScript, HcApplyScript, ServiceManageScript, SimpleInternalScript
+from core.action.types import (
+    ConfigApplyScript,
+    HcApplyScript,
+    ServiceManageScript,
+    SimpleInternalScript,
+)
 from core.cluster import ClusterService
 from core.config import ConfigRepoI, ConfigService
 from core.legacy.job.runners import (
@@ -60,7 +65,16 @@ from cm.converters import orm_object_to_core_type
 from cm.errors import AdcmEx
 from cm.impl.job.repo import JobRepo
 from cm.legacy.services.job.run.target_factories import prepare_ansible_environment
-from cm.models import Action, Component, ConfigLog, Host, HostComponent, MaintenanceMode, Service, get_object_cluster
+from cm.models import (
+    Action,
+    Component,
+    ConfigLog,
+    Host,
+    HostComponent,
+    MaintenanceMode,
+    Service,
+    get_object_cluster,
+)
 
 
 def set_dummy_job_spec(job: object, script: HcApplyScript | ConfigApplyScript | ServiceManageScript) -> None:
