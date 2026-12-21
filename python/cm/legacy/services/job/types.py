@@ -96,6 +96,7 @@ class JobData(BaseModel):
 class ADCMJobConfig(BaseModel):
     uuid: UUID
     config: dict[str, Any]
+    status_service_url: str
 
 
 class JobConfig(BaseModel):

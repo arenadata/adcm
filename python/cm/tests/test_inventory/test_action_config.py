@@ -31,6 +31,7 @@ from cm.converters import model_name_to_core_type
 from cm.impl.job.repo import JobRepo
 from cm.legacy.services.cluster import retrieve_cluster_topology
 from cm.legacy.services.job.run.target_factories import prepare_ansible_job_config
+from cm.legacy.status_api import status_service_url
 from cm.models import Action, Component, ConcernItem, TaskLog
 from cm.tests.scripts import retrieve_rich_jobs
 from cm.tests.test_action_host_group import ScheduleTask
@@ -112,6 +113,7 @@ class TestConfigAndImportsInInventory(BaseInventoryTestCase):
             "filedir": self.directories.files,
             "bundledir": self.directories.bundles,
             "token": settings.STATUS_SECRET_KEY,
+            "status_service_url": status_service_url.resolve(),
             "component_type_id": self.component.prototype_id,
             "service_type_id": self.service.prototype_id,
             "adcm_id": self.adcm_id,
@@ -373,6 +375,7 @@ class TestScriptPathsInActionConfig(BaseInventoryTestCase):
             "filedir": self.directories.files,
             "bundledir": self.directories.bundles,
             "token": settings.STATUS_SECRET_KEY,
+            "status_service_url": status_service_url.resolve(),
             "adcm_id": self.adcm_id,
             "cluster": self.cluster,
             "service": self.service_1,

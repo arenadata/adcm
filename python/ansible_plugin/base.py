@@ -15,11 +15,13 @@ from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
 from functools import wraps
 from typing import Any, Generic, Literal, ParamSpec, Protocol, TypeAlias, TypeVar
+import json
 import fcntl
 import traceback
 
 from application.di.containers import get_ansible_plugin_providers
 from cm.errors import AdcmEx
+from cm.legacy.status_api import status_service_url
 import dishka
 
 try:  # TODO: refactor when python >= 3.11
@@ -588,6 +590,12 @@ class ADCMAnsiblePlugin(ActionBase):
         # Ergo this behavior and its motivation should be revisioned, alternative solutions discovered.
         with (settings.RUN_DIR / str(task_vars["job"]["id"]) / "config.json").open(encoding="utf-8") as file:
             fcntl.flock(file.fileno(), fcntl.LOCK_EX)
+
+            # Ansible plugins run in a separate process spawned by the worker, so they don't inherit
+            # the external status service URL set by `worker_init` in the worker's main process.
+            # Without it `status_api` falls back to the internal `localhost:8020` URL, which is not
+            # reachable from the worker container.
+            status_service_url.set_external(json.load(file)["adcm"]["status_service_url"])
 
             di_container = dishka.make_container(*get_ansible_plugin_providers())
             with di_container(scope=dishka.Scope.REQUEST) as container:

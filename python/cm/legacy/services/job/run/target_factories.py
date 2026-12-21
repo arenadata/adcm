@@ -65,6 +65,7 @@ from cm.legacy.services.job.types import (
     ProviderActionType,
     ServiceActionType,
 )
+from cm.legacy.status_api import status_service_url
 from cm.legacy.utils import deep_merge
 from cm.models import (
     ADCM,
@@ -284,7 +285,9 @@ def prepare_ansible_job_config(
 
     return JobConfig(
         adcm=ADCMJobConfig(
-            uuid=adcm.uuid, config=context_m.get_adcm_configuration(adcm, config_service=config_service)
+            uuid=adcm.uuid,
+            config=context_m.get_adcm_configuration(adcm, config_service=config_service),
+            status_service_url=status_service_url.resolve(),
         ),
         context=context_m.get_run_context(task=task),
         env=JobEnv(

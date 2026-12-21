@@ -40,8 +40,10 @@ class StatusServiceUrl:
     # Deliberate process-wide override, not accidental global state: worker_init
     # sets the external URL once before the prefork pool forks, covering every
     # legacy status_api caller that bypasses StatusScenarios (job finalizers,
-    # cm.signals, ansible plugins). Removing it requires routing those callers
-    # through StatusScenarios/DI first — tracked as a follow-up ticket: ADCM-8276
+    # cm.signals). Ansible plugins run in a separate subprocess and don't inherit
+    # this value, so they set it from the job's `config.json` instead.
+    # Removing it requires routing those callers through StatusScenarios/DI first
+    # — tracked as a follow-up ticket: ADCM-8276
 
     external: str | None = None
 
