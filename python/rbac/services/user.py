@@ -162,7 +162,11 @@ def perform_user_update_as_superuser(
     )
 
 
-def perform_regular_user_update(user_id: UserID, update_data: UserUpdateDTO) -> UserID:
+def perform_regular_user_update(
+    user_id: UserID,
+    update_data: UserUpdateDTO,
+    new_user_groups: set[GroupID] | None = None,
+) -> UserID:
     # users can't change `is_superuser` flag if is not superuser themselves,
     # so we need to nullify it here
     update_data.is_superuser = None
@@ -171,7 +175,7 @@ def perform_regular_user_update(user_id: UserID, update_data: UserUpdateDTO) -> 
         user_id=user_id,
         update_data=update_data,
         new_password=None,
-        new_user_groups=None,
+        new_user_groups=new_user_groups,
     )
 
 

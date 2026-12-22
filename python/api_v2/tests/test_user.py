@@ -338,7 +338,7 @@ class TestUserAPI(ADCMDjangoAPISuite):
 
     def test_update_self_by_regular_user_success(self):
         """
-        According to business requirements, a user cannot make himself a superuser and add himself to a group
+        A regular user can update personal data, but cannot change own groups without group edit permission
         """
 
         group = Group.objects.create(name="group")
@@ -351,7 +351,6 @@ class TestUserAPI(ADCMDjangoAPISuite):
                 "email": "test_user@mail.ru",
                 "firstName": "test_user_first_name",
                 "lastName": "test_user_last_name",
-                "groups": [group.pk],
             }
         )
 
@@ -366,7 +365,20 @@ class TestUserAPI(ADCMDjangoAPISuite):
         self.assertFalse(data["isSuperUser"])
         self.assertEqual(len(data["groups"]), 0)
 
+        response = self.client.v2[user].patch(data={"groups": [group.pk]})
+
+        self.assertEqual(response.status_code, HTTP_403_FORBIDDEN)
+        self.assertEqual(response.json()["code"], "USER_UPDATE_ERROR")
+        self.assertEqual(response.json()["desc"], "You do not have permission to change user's groups.")
+        user.refresh_from_db()
+        self.assertEqual(user.groups.count(), 0)
+
     def test_update_not_self_by_regular_user_success(self):
+        """
+        A regular user can update another user's personal data,
+        but cannot change groups without group edit permission.
+        """
+
         group = Group.objects.create(name="group")
         first_user = self.create_user(user_data={"username": "test_user", "password": "test_user_password"})
         second_user = self.create_user(
@@ -385,7 +397,6 @@ class TestUserAPI(ADCMDjangoAPISuite):
             "email": "new_test_user2@mail.ru",
             "firstName": "new_test_user2_first_name",
             "lastName": "new_test_user2_last_name",
-            "groups": [group.pk],
         }
         response = self.client.v2[second_user].patch(data=new_data)
         second_user.refresh_from_db()
@@ -398,6 +409,14 @@ class TestUserAPI(ADCMDjangoAPISuite):
 
         # not superuser can't change this values
         self.assertFalse(second_user.is_superuser)
+        self.assertEqual(second_user.groups.count(), 0)
+
+        response = self.client.v2[second_user].patch(data={"groups": [group.pk]})
+
+        self.assertEqual(response.status_code, HTTP_403_FORBIDDEN)
+        self.assertEqual(response.json()["code"], "USER_UPDATE_ERROR")
+        self.assertEqual(response.json()["desc"], "You do not have permission to change user's groups.")
+        second_user.refresh_from_db()
         self.assertEqual(second_user.groups.count(), 0)
 
     def test_update_no_permission_fail(self) -> None:
