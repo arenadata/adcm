@@ -10,14 +10,19 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from adcm.permissions import VIEW_GROUP_PERMISSION
-from rest_framework.exceptions import NotFound
+from adcm.permissions import CHANGE_GROUP_PERMISSION, VIEW_GROUP_PERMISSION
+from rbac.models import User
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.permissions import DjangoModelPermissions
+
+
+def has_group_edit_permission(user: User) -> bool:
+    return user.has_perm(perm=VIEW_GROUP_PERMISSION) and user.has_perm(perm=CHANGE_GROUP_PERMISSION)
 
 
 class GroupPermissions(DjangoModelPermissions):
     method_permissions_map = {
-        "patch": [(VIEW_GROUP_PERMISSION, NotFound)],
+        "patch": [(VIEW_GROUP_PERMISSION, NotFound), (CHANGE_GROUP_PERMISSION, PermissionDenied)],
         "delete": [(VIEW_GROUP_PERMISSION, NotFound)],
     }
 

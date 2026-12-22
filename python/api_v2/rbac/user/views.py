@@ -40,6 +40,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema
 from guardian.mixins import PermissionListMixin
 from rbac.models import User
 from rbac.services.user import (
+    GroupDB,
     perform_regular_user_update,
     perform_user_creation,
     perform_user_update_as_superuser,
@@ -63,6 +64,7 @@ from rest_framework.status import (
 )
 
 from api_v2.api_schema import DefaultParams, responses
+from api_v2.rbac.group.permissions import has_group_edit_permission
 from api_v2.rbac.user.constants import UserStatus
 from api_v2.rbac.user.filters import UserFilterSet
 from api_v2.rbac.user.permissions import UserPermissions
@@ -211,10 +213,18 @@ class UserViewSet(
                 msg="You can't create user with ADCM Administrator's rights.",
             )
 
+        groups = set(serializer.validated_data.get("groups") or ())
+        if groups and not has_group_edit_permission(user=request.user):
+            raise AdcmEx(
+                code="USER_CREATE_ERROR",
+                http_code=HTTP_403_FORBIDDEN,
+                msg="You do not have permission to add users to the selected groups.",
+            )
+
         try:
             user_id = perform_user_creation(
                 create_data=UserCreateDTO(**serializer.validated_data),
-                groups=set(serializer.validated_data.get("groups", ())),
+                groups=groups,
             )
         except UsernameTakenError:
             raise AdcmEx(code="USER_CREATE_ERROR", msg="User with the same username already exist") from None
@@ -253,6 +263,17 @@ class UserViewSet(
         validated_data = serializer.validated_data
         user_id = int(kwargs["pk"])
         new_password = validated_data.get("password", None)
+        new_user_groups: set[int] | None = None
+        if validated_data.get("groups") is not None:
+            new_user_groups = set(validated_data["groups"])
+            if not has_group_edit_permission(user=request.user):
+                current_groups = {group.id for group in GroupDB.get_user_groups(user_id=user_id)}
+                if new_user_groups != current_groups:
+                    raise AdcmEx(
+                        code="USER_UPDATE_ERROR",
+                        http_code=HTTP_403_FORBIDDEN,
+                        msg="You do not have permission to change user's groups.",
+                    )
 
         try:
             if request.user.is_superuser:
@@ -267,7 +288,7 @@ class UserViewSet(
                     user_id=user_id,
                     update_data=UserUpdateDTO(**validated_data),
                     new_password=new_password,
-                    new_user_groups=set(validated_data["groups"]) if "groups" in validated_data else None,
+                    new_user_groups=new_user_groups,
                 )
             else:
                 if new_password is not None and not request.user.is_superuser:
@@ -286,6 +307,7 @@ class UserViewSet(
                 perform_regular_user_update(
                     user_id=user_id,
                     update_data=UserUpdateDTO(**validated_data),
+                    new_user_groups=new_user_groups,
                 )
         except EmailTakenError:
             raise AdcmEx(code="USER_CONFLICT", msg="User with the same email already exist") from None
