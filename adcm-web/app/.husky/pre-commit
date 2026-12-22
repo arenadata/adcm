@@ -1,3 +1,5 @@
+git diff --cached --quiet -- adcm-web/app && exit 0
+
 cd adcm-web/app
 
 echo "Start lint check";
