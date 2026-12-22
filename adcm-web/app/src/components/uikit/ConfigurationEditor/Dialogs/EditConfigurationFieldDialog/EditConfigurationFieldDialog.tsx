@@ -13,7 +13,7 @@ import SecretControl from '@uikit/ConfigurationEditor/Dialogs/FieldControls/Stri
 
 export interface ConfigurationEditInputFieldDialogProps {
   node: ConfigurationNodeView;
-  triggerRef: React.RefObject<HTMLElement>;
+  triggerRef: React.RefObject<HTMLElement | null>;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   onChange: (node: ConfigurationNodeView, value: JSONPrimitive) => void;

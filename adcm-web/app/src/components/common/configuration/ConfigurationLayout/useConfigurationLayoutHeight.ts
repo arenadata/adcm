@@ -7,7 +7,7 @@ const wrapperPadding = 24;
 // wrapper padding + the biggest bottom margin of the pages (30px)
 const spaceBelow = 54;
 
-export const useConfigurationLayoutHeight = (layoutRef: RefObject<HTMLElement>) => {
+export const useConfigurationLayoutHeight = (layoutRef: RefObject<HTMLElement | null>) => {
   const { wrapperRef } = useMainLayoutMainContentRef();
 
   useEffect(() => {

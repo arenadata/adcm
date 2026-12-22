@@ -1,7 +1,7 @@
 import type { RefObject } from 'react';
 import { useLayoutEffect, useCallback } from 'react';
 
-export const useResizeObserver = (ref: RefObject<HTMLElement>, callback?: () => void) => {
+export const useResizeObserver = (ref: RefObject<HTMLElement | null>, callback?: () => void) => {
   const handleResize = useCallback(
     (entries: ResizeObserverEntry[]) => {
       if (!Array.isArray(entries)) {

@@ -14,7 +14,7 @@ interface ConfigVersionCellProps {
   onSelectAction: (props: SelectVersionAction) => void;
   isSelected: boolean;
   isConfigurationUpdated?: boolean;
-  scrollContainerRef: React.RefObject<HTMLDivElement>;
+  scrollContainerRef: React.RefObject<HTMLDivElement | null>;
 }
 
 const prepareDate = (value: string) => {

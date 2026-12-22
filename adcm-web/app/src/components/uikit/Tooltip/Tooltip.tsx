@@ -20,6 +20,7 @@ import type { ChildWithRef } from '@uikit/types/element.types';
 import cn from 'classnames';
 import s from './Tooltip.module.scss';
 import { textToDataTestValue } from '@utils/dataTestUtils';
+import { getElementRef } from '@utils/reactUtils';
 
 export interface TooltipProps {
   label: React.ReactNode;
@@ -72,7 +73,7 @@ const Tooltip: React.FC<TooltipProps> = ({
 
   const { getReferenceProps, getFloatingProps } = useInteractions([hover, focus, click, dismiss, role]);
 
-  const ref = useForwardRef(refs.setReference, children.ref);
+  const ref = useForwardRef(refs.setReference, getElementRef(children));
 
   const targetElement = React.Children.only(children);
 
@@ -82,7 +83,7 @@ const Tooltip: React.FC<TooltipProps> = ({
 
   return (
     <>
-      {React.cloneElement(targetElement, getReferenceProps({ ref, ...children.props }))}
+      {React.cloneElement(targetElement, getReferenceProps({ ...children.props, ref }))}
       <FloatingPortal>
         {isOpen && (
           <div

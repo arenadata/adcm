@@ -5,7 +5,7 @@ export const useResizeElementObserver = (
   onResize?: (width: number, height: number) => void,
   onResizeComplete?: (width: number, height: number) => void,
 ) => {
-  const timerRef = useRef<number>();
+  const timerRef = useRef<number | undefined>(undefined);
 
   useLayoutEffect(() => {
     if (!element) {

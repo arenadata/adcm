@@ -12,8 +12,8 @@ import { useResizeObserver } from '@hooks';
 import Button from '@uikit/Button/Button';
 
 interface MiniMapProps {
-  scrollableWrapperRef: React.RefObject<HTMLDivElement>;
-  contentWrapperRef: React.RefObject<HTMLDivElement>;
+  scrollableWrapperRef: React.RefObject<HTMLDivElement | null>;
+  contentWrapperRef: React.RefObject<HTMLDivElement | null>;
   children: React.ReactElement;
   minimapTopOffset?: number;
 }

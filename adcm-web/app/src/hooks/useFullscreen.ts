@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import type { RefObject } from 'react';
 
-export const useFullscreen = (elementRef: RefObject<HTMLElement>) => {
+export const useFullscreen = (elementRef: RefObject<HTMLElement | null>) => {
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const enterFullscreen = useCallback(async () => {

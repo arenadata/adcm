@@ -25,7 +25,7 @@ export interface CodeHighlighterProps {
   className?: string;
   dataTestPrefix?: string;
   codeOverlay?: ReactNode;
-  contentRef?: RefObject<HTMLDivElement>;
+  contentRef?: RefObject<HTMLDivElement | null>;
 }
 
 const CodeHighlighter = ({

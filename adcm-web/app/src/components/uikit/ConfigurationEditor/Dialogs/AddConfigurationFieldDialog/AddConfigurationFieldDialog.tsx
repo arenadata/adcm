@@ -11,7 +11,7 @@ import Input from '@uikit/Input/Input';
 
 export interface AddConfigurationFieldDialogProps {
   node: ConfigurationNodeView;
-  triggerRef: React.RefObject<HTMLElement>;
+  triggerRef: React.RefObject<HTMLElement | null>;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   onAddField: (node: ConfigurationNodeView, fieldName: string, value: JSONPrimitive) => void;

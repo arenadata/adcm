@@ -35,7 +35,7 @@ import { getValueByPath } from '@utils/objectUtils';
 
 type SelectedNode = {
   node: ConfigurationNodeView;
-  ref: React.RefObject<HTMLElement>;
+  ref: React.RefObject<HTMLElement | null>;
 };
 
 const buildNodeKey = (path: ConfigurationNodePath) => `/${path.join('/')}`;
@@ -79,7 +79,7 @@ const ConfigurationEditor = ({
   }, []);
 
   const handleOpenEditFieldDialog = useCallback(
-    (node: ConfigurationNodeView, nodeRef: React.RefObject<HTMLElement>) => {
+    (node: ConfigurationNodeView, nodeRef: React.RefObject<HTMLElement | null>) => {
       if (node.data.type === 'field' && isInlineEditablePrimitiveField((node.data as ConfigurationField).fieldSchema)) {
         return;
       }
@@ -91,10 +91,13 @@ const ConfigurationEditor = ({
     [],
   );
 
-  const handleOpenAddFieldDialog = useCallback((node: ConfigurationNodeView, nodeRef: React.RefObject<HTMLElement>) => {
-    setDialogTarget({ node, ref: nodeRef });
-    setIsAddFieldDialogOpen(true);
-  }, []);
+  const handleOpenAddFieldDialog = useCallback(
+    (node: ConfigurationNodeView, nodeRef: React.RefObject<HTMLElement | null>) => {
+      setDialogTarget({ node, ref: nodeRef });
+      setIsAddFieldDialogOpen(true);
+    },
+    [],
+  );
 
   const handleAddArrayItem = useCallback(
     (node: ConfigurationNodeView) => {

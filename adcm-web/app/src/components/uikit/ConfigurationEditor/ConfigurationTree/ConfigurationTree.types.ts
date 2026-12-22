@@ -4,7 +4,10 @@ import type { JSONValue } from '@models/json';
 
 export type ChangeConfigurationNodeValueHandler = (node: ConfigurationNodeView, value: JSONValue) => void;
 export type SelectOneOfBranchHandler = (node: ConfigurationNodeView, selection: string) => void;
-export type ChangeConfigurationNodeHandler = (node: ConfigurationNodeView, ref: React.RefObject<HTMLElement>) => void;
+export type ChangeConfigurationNodeHandler = (
+  node: ConfigurationNodeView,
+  ref: React.RefObject<HTMLElement | null>,
+) => void;
 export type ChangeFieldAttributesHandler = (path: string, fieldAttributes: FieldAttributes) => void;
 export type FieldAttributesSyncPayload = {
   removePaths: string[];

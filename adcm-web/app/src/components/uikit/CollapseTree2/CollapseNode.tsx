@@ -12,7 +12,7 @@ import {
 
 interface CollapseNodeProps<T> {
   node: Node<T>;
-  treeRef?: RefObject<HTMLDivElement>;
+  treeRef?: RefObject<HTMLDivElement | null>;
   isInitiallyExpanded?: boolean;
   areExpandedAll?: boolean;
   expandedNodes: Record<string, boolean>;
