@@ -1,0 +1,11 @@
+---
+images:
+  - "/adcm/postgres:v16.3.1"
+  - "/adcm/victoria-logs:1.56.0"
+  - "/adcm/vlagent:1.56.0"
+  - "/adcm/consul:v1.0.0"
+
+binaries:
+  - name: adi
+    version: v1.2.0
+    url: https://github.com/arenadata/adcm-installer/releases/download/v1.2.0/adi
