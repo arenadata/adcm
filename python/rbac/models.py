@@ -10,8 +10,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from collections.abc import Iterable
+from dataclasses import dataclass, field
 from importlib import import_module
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from cm.errors import raise_adcm_ex
 from cm.models import ADCMEntity, Bundle, HostComponent, ProductCategory
@@ -41,6 +43,9 @@ from django.db.models import (
 from django.db.transaction import atomic
 from guardian.models import GroupObjectPermission
 from guardian.shortcuts import get_perms_for_model
+
+if TYPE_CHECKING:
+    from rbac.roles import RoleApplyContext
 
 
 class ObjectType(TextChoices):
@@ -143,27 +148,101 @@ class Role(Model):
 
         return self.__obj__.filter()
 
-    def apply(self, policy: "Policy", obj=None) -> None:
+    def apply(self, policy: "Policy", obj=None, *, context: "RoleApplyContext") -> None:
         if self.__obj__ is None:
             self.__obj__ = self.get_role_obj()
 
-        self.__obj__.apply(policy=policy, role=self, param_obj=obj)
+        self.__obj__.apply(policy=policy, role=self, param_obj=obj, context=context)
+
+    @classmethod
+    def get_subtree_ids(cls, role_id: int) -> set[int]:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                    WITH RECURSIVE role_ids AS (
+                        SELECT id FROM rbac_role WHERE id = %s
+                        UNION SELECT role_child.to_role_id FROM role_ids AS tmp
+                        INNER JOIN rbac_role_child AS role_child ON role_child.from_role_id = tmp.id
+                    ) SELECT id FROM role_ids;
+                """,
+                [role_id],
+            )
+            return {item[0] for item in cursor.fetchall()}
 
     def get_permissions(self, role: "Role" = None):
         if role is None:
             role = self
 
-        role_list = Role.objects.raw(
-            raw_query="""
-                WITH RECURSIVE role_ids AS (
-                    SELECT id FROM rbac_role WHERE id = %s
-                    UNION SELECT role_child.to_role_id FROM role_ids AS tmp
-                    INNER JOIN rbac_role_child AS role_child ON role_child.from_role_id = tmp.id
-                ) SELECT id FROM role_ids;
-            """,
-            params=[role.id],
+        closure = RolePermissionClosure.from_role_ids(self.get_subtree_ids(role.id))
+        return closure.get_permissions(role.id)
+
+
+@dataclass(slots=True)
+class RolePermissionClosure:
+    """Resolves inherited role permissions from a preloaded role tree."""
+
+    children: dict[int, list[int]]
+    direct_permission_ids: dict[int, set[int]]
+    permissions: dict[int, Permission]
+    _permission_ids: dict[int, frozenset[int]] = field(default_factory=dict, init=False)
+
+    @classmethod
+    def from_role_ids(
+        cls,
+        role_ids: Iterable[int],
+        children: dict[int, list[Role]] | None = None,
+    ) -> "RolePermissionClosure":
+        role_ids = set(role_ids)
+        if children is None:
+            children_by_id = {role_id: [] for role_id in role_ids}
+            edges = Role.child.through.objects.filter(from_role_id__in=role_ids).values_list(
+                "from_role_id", "to_role_id"
+            )
+            for from_role_id, to_role_id in edges:
+                if from_role_id in children_by_id and to_role_id in role_ids:
+                    children_by_id[from_role_id].append(to_role_id)
+        else:
+            children_by_id = {role_id: [child.id for child in children.get(role_id, ())] for role_id in role_ids}
+
+        direct_permission_ids = {}
+        permission_ids = set()
+        for role_id, permission_id in Role.permissions.through.objects.filter(role_id__in=role_ids).values_list(
+            "role_id", "permission_id"
+        ):
+            direct_permission_ids.setdefault(role_id, set()).add(permission_id)
+            permission_ids.add(permission_id)
+
+        permissions = (
+            {
+                permission.id: permission
+                for permission in Permission.objects.filter(id__in=permission_ids).select_related("content_type")
+            }
+            if permission_ids
+            else {}
         )
-        return list(Permission.objects.filter(role__in=role_list).distinct())
+        return cls(
+            children=children_by_id,
+            direct_permission_ids=direct_permission_ids,
+            permissions=permissions,
+        )
+
+    def get_permissions(self, role_id: int) -> list[Permission]:
+        return [
+            self.permissions[permission_id]
+            for permission_id in sorted(self._permission_ids_for(role_id))
+            if permission_id in self.permissions
+        ]
+
+    def _permission_ids_for(self, role_id: int) -> frozenset[int]:
+        if role_id in self._permission_ids:
+            return self._permission_ids[role_id]
+
+        permission_ids = set(self.direct_permission_ids.get(role_id, ()))
+        for child_id in self.children.get(role_id, ()):
+            permission_ids.update(self._permission_ids_for(child_id))
+
+        self._permission_ids[role_id] = frozenset(permission_ids)
+        return self._permission_ids[role_id]
 
 
 class RoleMigration(Model):
@@ -329,12 +408,19 @@ class Policy(Model):
 
     @atomic
     def apply_without_deletion(self):
-        self.role.apply(policy=self)
+        self._apply_role()
 
     @atomic
     def apply(self, keep_objects: dict | None = None):
         self.remove_permissions(keep_objects=keep_objects)
-        self.role.apply(policy=self)
+        self._apply_role()
+
+    def _apply_role(self) -> None:
+        from rbac.roles import RoleApplyContext
+
+        context = RoleApplyContext(policy=self)
+        self.role.apply(policy=self, context=context)
+        context.apply_object_permissions()
 
 
 def get_objects_for_policy(obj: ADCMEntity) -> dict[ADCMEntity, ContentType]:
