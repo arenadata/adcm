@@ -1,5 +1,12 @@
 import type { ModalState } from '@models/modal';
-import type { ActionReducerMapBuilder, SliceCaseReducers, ValidateSliceCaseReducers } from '@reduxjs/toolkit';
+import type {
+  ActionReducerMapBuilder,
+  Draft,
+  PayloadAction,
+  SliceCaseReducers,
+  SliceSelectors,
+  ValidateSliceCaseReducers,
+} from '@reduxjs/toolkit';
 import { createSlice } from '@reduxjs/toolkit';
 
 type ExtractEntity<S> = S extends ModalState<infer E, string> ? E : never;
@@ -24,36 +31,38 @@ export function createCrudSlice<
 >(options: CreateCrudSliceOptions<EntityName, S, CR>) {
   const { name, entityName, createInitialState, reducers, extraReducers } = options;
 
-  return createSlice({
+  const crudReducers = {
+    setIsActionInProgress(state: Draft<S>, action: PayloadAction<boolean>) {
+      state.isActionInProgress = action.payload;
+    },
+    openCreateDialog(state: Draft<S>) {
+      state.createDialog.isOpen = true;
+    },
+    openUpdateDialog(state: Draft<S>, action: PayloadAction<ExtractEntity<S>>) {
+      state.updateDialog[entityName] = action.payload;
+    },
+    openDeleteDialog(state: Draft<S>, action: PayloadAction<ExtractEntity<S>>) {
+      state.deleteDialog[entityName] = action.payload;
+    },
+    closeCreateDialog(state: Draft<S>) {
+      state.createDialog.isOpen = false;
+    },
+    closeUpdateDialog(state: Draft<S>) {
+      state.updateDialog[entityName] = null;
+    },
+    closeDeleteDialog(state: Draft<S>) {
+      state.deleteDialog[entityName] = null;
+    },
+    cleanupActions() {
+      return createInitialState();
+    },
+  };
+
+  // RTK 2 cannot infer reducer types through the spread, so pass them explicitly
+  return createSlice<S, CR & typeof crudReducers, string, SliceSelectors<S>>({
     name,
     initialState: createInitialState,
-    reducers: {
-      ...reducers,
-      setIsActionInProgress(state, action) {
-        state.isActionInProgress = action.payload;
-      },
-      openCreateDialog(state) {
-        state.createDialog.isOpen = true;
-      },
-      openUpdateDialog(state, action) {
-        state.updateDialog[entityName] = action.payload;
-      },
-      openDeleteDialog(state, action) {
-        state.deleteDialog[entityName] = action.payload;
-      },
-      closeCreateDialog(state) {
-        state.createDialog.isOpen = false;
-      },
-      closeUpdateDialog(state) {
-        state.updateDialog[entityName] = null;
-      },
-      closeDeleteDialog(state) {
-        state.deleteDialog[entityName] = null;
-      },
-      cleanupActions() {
-        return createInitialState();
-      },
-    },
+    reducers: { ...reducers, ...crudReducers },
     extraReducers,
   });
 }

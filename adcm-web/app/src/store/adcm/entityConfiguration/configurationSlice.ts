@@ -1,4 +1,4 @@
-import { type AnyAction, type Dispatch, type MiddlewareAPI, createSlice } from '@reduxjs/toolkit';
+import { type Dispatch, type MiddlewareAPI, type UnknownAction, createSlice } from '@reduxjs/toolkit';
 import type { RequestError } from '@api';
 import { createAsyncThunk } from '@store/redux';
 import type { AdcmConfigShortView, AdcmConfiguration } from '@models/adcm/configuration';
@@ -125,7 +125,7 @@ const eventToEntityTypeMap: Record<CreateConfigEvent['event'], EntityType> = {
 
 const createConfigrationEventHandle = (
   message: AdcmBackendEvent,
-  thunkAPI: MiddlewareAPI<Dispatch<AnyAction>, AppStore>,
+  thunkAPI: MiddlewareAPI<Dispatch<UnknownAction>, AppStore>,
 ) => {
   if (!('event' in message) || !(message.event in eventToEntityTypeMap)) {
     return;
