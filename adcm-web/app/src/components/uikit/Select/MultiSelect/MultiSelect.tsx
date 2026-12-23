@@ -73,8 +73,7 @@ function MultiSelectComponent<T>(
 }
 
 const MultiSelect = React.forwardRef(MultiSelectComponent) as <T>(
-  _props: MultiSelectProps<T>,
-  _ref: React.ForwardedRef<HTMLInputElement>,
+  _props: MultiSelectProps<T> & React.RefAttributes<HTMLInputElement>,
 ) => ReturnType<typeof MultiSelectComponent>;
 
 export default MultiSelect;
