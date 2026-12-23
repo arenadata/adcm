@@ -33,7 +33,7 @@ from kombu.utils import cached_property
 from kombu.utils.encoding import bytes_to_str
 from sqlalchemy import create_engine, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 
 from integrations.celery.pg.listen import ListenConnection, sqlalchemy_url_to_dsn
@@ -101,8 +101,8 @@ class Channel(virtual.Channel):
     snapshots survive between kombu calls (the method granularity is dictated
     by the ``virtual.Channel`` API, hence per-method transactions instead of
     an encapsulating unit of work). Writes run under ``_commit_on_success`` —
-    commit on success, rollback + re-raise on ``OperationalError``, which
-    kombu retries via ``Transport.connection_errors``; read-only lookups
+    commit on success, drop the session and re-raise on any ``SQLAlchemyError``,
+    which kombu retries via ``Transport.connection_errors``; read-only lookups
     (``_size``, ``get_table``) commit explicitly to end their autobegun
     snapshot. Two deliberate deviations: ``_get`` commits in ``finally``
     because the claim (``FOR UPDATE SKIP LOCKED`` + ``visible=False``) must be
@@ -163,14 +163,18 @@ class Channel(virtual.Channel):
             in_memory = super().get_table(exchange)
         except KeyError:
             in_memory = []
-        rows = (
-            self.session.query(Binding.routing_key, Binding.pattern, Binding.queue)
-            .filter(Binding.exchange == exchange)
-            .all()
-        )
+        try:
+            rows = (
+                self.session.query(Binding.routing_key, Binding.pattern, Binding.queue)
+                .filter(Binding.exchange == exchange)
+                .all()
+            )
+        except SQLAlchemyError:
+            self._reset_session()
+            raise
         merged = {tuple(entry) for entry in in_memory} | {tuple(row) for row in rows}
         # end the autobegun read snapshot (see the class docstring)
-        self.session.commit()
+        self._commit()
         return [list(entry) for entry in merged]
 
     # -- consume: LISTEN on fanout exchange or task-queue wakeup channel ---
@@ -244,29 +248,53 @@ class Channel(virtual.Channel):
         if dsn not in _ENGINES:
             with _ENGINE_LOCK:
                 if dsn not in _ENGINES:
-                    engine = create_engine(dsn)
+                    # pool_pre_ping discards connections that were left stale by
+                    # a database restart (e.g. "terminating connection due to
+                    # administrator command") before handing them out again, so
+                    # the storage side recovers without a worker/scheduler restart.
+                    engine = create_engine(dsn, pool_pre_ping=True)
                     _ensure_tables(engine)
                     _ENGINES[dsn] = (engine, sessionmaker(bind=engine))
         return _ENGINES[dsn]
+
+    def _reset_session(self) -> None:
+        """Drop the current session; the next access builds a fresh one."""
+        if self._session is not None:
+            self._session.close()
+            self._session = None
+
+    def _commit(self) -> None:
+        """End the current transaction; drop the session if the database fails."""
+        try:
+            self.session.commit()
+        except SQLAlchemyError:
+            self._reset_session()
+            raise
 
     # -- storage (direct/topic queues) ------------------------------------
 
     @contextmanager
     def _commit_on_success(self):
-        """Commit after the block; roll back and re-raise on ``OperationalError``."""
+        """Commit after the block; drop the session on any database failure."""
         try:
             yield
-            self.session.commit()
-        except OperationalError:
-            self.session.rollback()
+            self._commit()
+        except SQLAlchemyError:
+            self._reset_session()
             raise
 
     def _get_or_create_queue(self, queue: str) -> Queue:
-        obj = self.session.query(Queue).filter(Queue.name == queue).first()
-        if obj is None:
-            self.session.execute(pg_insert(Queue).values(name=queue).on_conflict_do_nothing(index_elements=["name"]))
-            self.session.commit()
-            obj = self.session.query(Queue).filter(Queue.name == queue).one()
+        try:
+            obj = self.session.query(Queue).filter(Queue.name == queue).first()
+            if obj is None:
+                self.session.execute(
+                    pg_insert(Queue).values(name=queue).on_conflict_do_nothing(index_elements=["name"])
+                )
+                self._commit()
+                obj = self.session.query(Queue).filter(Queue.name == queue).one()
+        except SQLAlchemyError:
+            self._reset_session()
+            raise
         return obj
 
     def _new_queue(self, queue, **kwargs) -> None:  # noqa: ARG002
@@ -320,7 +348,7 @@ class Channel(virtual.Channel):
             msg.visible = False
             return decoded
         finally:
-            self.session.commit()
+            self._commit()
 
     def _restore(self, message) -> None:
         # The base re-puts a fresh copy; drop the original claimed row first,
@@ -338,9 +366,13 @@ class Channel(virtual.Channel):
     # `return 0` — a real count is exactly what the override exists for
     def _size(self, queue) -> int:  # pyright: ignore[reportIncompatibleMethodOverride]
         obj = self._get_or_create_queue(queue)
-        count = self.session.query(Message).filter(Message.queue_id == obj.id).count()
+        try:
+            count = self.session.query(Message).filter(Message.queue_id == obj.id).count()
+        except SQLAlchemyError:
+            self._reset_session()
+            raise
         # end the autobegun read snapshot (see the class docstring)
-        self.session.commit()
+        self._commit()
         return count
 
     def _purge(self, queue) -> int:
@@ -466,7 +498,13 @@ class Transport(virtual.Transport):
         self.fanout_poller.on_readable(fileno)
 
     def _drain_task_queues(self, connection) -> None:
-        with suppress(Empty, OSError):
+        # A database restart makes the storage `_get` raise a SQLAlchemy error
+        # (connection refused / stale transaction). Don't let it escape this
+        # backstop timer: it would be seen by kombu as "broker connection lost"
+        # and trigger a consumer restart loop ("Frequent restarts detected").
+        # The storage session is reset by the channel on such errors, so the
+        # next tick re-pumps once the database is back.
+        with suppress(Empty, OSError, SQLAlchemyError):
             super().drain_events(connection, timeout=0)
 
 

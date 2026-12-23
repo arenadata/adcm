@@ -48,7 +48,11 @@ class FanoutPoller:
         mapping: dict[int, Channel] = {}
         for channel in self._channels:
             if channel.active_fanout_queues or channel.active_wakeup_queues:
-                mapping[channel.listen_connection.fileno()] = channel
+                fd = channel.listen_connection.fileno()
+                # None while the database is unreachable: skip until a later
+                # tick re-establishes the connection.
+                if fd is not None:
+                    mapping[fd] = channel
         return mapping
 
     def on_readable(self, fileno: int) -> None:
