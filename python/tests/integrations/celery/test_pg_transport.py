@@ -20,9 +20,10 @@ the event loop, pidbox over fanout, cross-process delivery — lives in
 ``tests_integration/test_as_containers/test_pg_transport.py``.
 """
 
+from collections import deque
 from queue import Empty
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 import time
 
 from django.db import connection as django_connection
@@ -34,8 +35,11 @@ from integrations.celery.pg.listen import (
     sqlalchemy_url_to_dsn,
 )
 from integrations.celery.pg.models import Binding, Message, Queue
+from integrations.celery.pg.poller import FanoutPoller
 from kombu import Connection
 from sqlalchemy import URL
+from sqlalchemy.exc import PendingRollbackError
+import psycopg
 
 
 class TestNamingAndUrls(TestCase):
@@ -77,6 +81,49 @@ class TestNamingAndUrls(TestCase):
 
         with self.assertRaisesRegex(ValueError, "exceeds PostgreSQL limit"):
             listen_connection.notify("kombu_fanout_test", "x" * (MAX_NOTIFY_PAYLOAD + 1))
+
+
+class ListenConnectionResilienceTest(TestCase):
+    """LISTEN connection survives a dropped database connection."""
+
+    def test_drain_swallows_connection_loss_and_resets(self):
+        listen_connection = ListenConnection(dsn="unused")
+        broken_connection = MagicMock()
+        broken_connection.closed = False
+        broken_connection._notifies_backlog = deque()
+        broken_connection.pgconn.consume_input.side_effect = psycopg.OperationalError(
+            "server closed the connection unexpectedly"
+        )
+        listen_connection._conn = broken_connection
+
+        self.assertEqual(list(listen_connection.drain()), [])
+        self.assertIsNone(listen_connection._conn)
+
+    def test_fileno_returns_none_when_database_unavailable(self):
+        listen_connection = ListenConnection(dsn="unused")
+
+        with patch("psycopg.connect", side_effect=psycopg.OperationalError("connection failed")):
+            self.assertIsNone(listen_connection.fileno())
+
+        self.assertIsNone(listen_connection._conn)
+
+    def test_poller_fds_skips_channels_without_an_fd(self):
+        poller = FanoutPoller()
+
+        down = MagicMock()
+        down.active_fanout_queues = {"q"}
+        down.active_wakeup_queues = set()
+        down.listen_connection.fileno.return_value = None
+
+        up = MagicMock()
+        up.active_fanout_queues = {"q"}
+        up.active_wakeup_queues = set()
+        up.listen_connection.fileno.return_value = 7
+
+        poller.add(down)
+        poller.add(up)
+
+        self.assertEqual(poller.fds, {7: up})
 
 
 class PGTransportStorageTest(DjangoTestCase):
@@ -203,6 +250,22 @@ class PGTransportStorageTest(DjangoTestCase):
         transport._ensure_tables(engine)
         transport._ensure_tables(engine)
 
+    def test_storage_engine_pre_pings_stale_connections(self):
+        engine, _ = transport._ENGINES[self.dsn]
+
+        self.assertTrue(engine.pool._pre_ping)
+
+    def test_get_resets_session_and_rolls_back_claim_on_db_error(self):
+        self.channel._put("q1", self._frame("t1"))
+
+        with patch.object(self.channel._session, "commit", side_effect=PendingRollbackError("stale transaction")):
+            with self.assertRaises(PendingRollbackError):
+                self.channel._get("q1")
+
+        self.assertIsNone(self.channel._session)
+        # the failed commit rolled the claim back, so a fresh session still sees it
+        self.assertEqual(self.channel._get("q1")["body"], "payload")
+
     @staticmethod
     def _frame(tag: str, body: str = "payload") -> dict:
         # minimal kombu message frame: delivery_tag is what ack/restore key on
@@ -236,6 +299,19 @@ class ListenConnectionTest(DjangoTestCase):
         self.listen_connection.notify("kombu_unit_chan", "lost")
 
         self.assertEqual(self._drain_with_deadline(timeout=0.5), [])
+
+    def test_reconnect_re_arms_listen_subscriptions(self):
+        self.listen_connection.listen("kombu_unit_chan")
+
+        # simulate the database dropping the connection (e.g. a DB restart)
+        self.listen_connection._conn.close()
+
+        # accessing the connection reconnects and re-arms the previous LISTEN
+        self.assertIsNotNone(self.listen_connection.connection)
+
+        self.listen_connection.notify("kombu_unit_chan", "after-reconnect")
+
+        self.assertEqual(self._drain_with_deadline(), [("kombu_unit_chan", "after-reconnect")])
 
     def _drain_with_deadline(self, timeout: float = 5.0) -> list:
         # NOTIFY delivery is asynchronous; poll the non-blocking drain
