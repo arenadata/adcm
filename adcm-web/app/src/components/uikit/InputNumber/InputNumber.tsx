@@ -51,7 +51,7 @@ export default InputNumber;
 
 interface HandleStepParams {
   direction: 'up' | 'down';
-  ref: RefObject<HTMLInputElement> | null;
+  ref: RefObject<HTMLInputElement | null> | null;
   onChange?: ChangeEventHandler;
   successCallback?: (val: string) => void;
 }

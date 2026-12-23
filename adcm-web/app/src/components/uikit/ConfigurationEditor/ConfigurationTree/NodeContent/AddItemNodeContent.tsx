@@ -6,7 +6,7 @@ import { textToDataTestValue } from '@utils/dataTestUtils';
 
 export interface AddItemNodeContentProps {
   node: ConfigurationNodeView;
-  onClick: (node: ConfigurationNodeView, nodeRef: React.RefObject<HTMLElement>) => void;
+  onClick: (node: ConfigurationNodeView, nodeRef: React.RefObject<HTMLElement | null>) => void;
   dataTest?: string;
 }
 

@@ -2,7 +2,7 @@ import type React from 'react';
 import DialogV2 from '@uikit/DialogV2/Dialog';
 
 export interface ConfigurationEditorDialogProps extends React.PropsWithChildren {
-  triggerRef: React.RefObject<HTMLElement>;
+  triggerRef: React.RefObject<HTMLElement | null>;
   width?: string;
   maxWidth?: string;
   isApplyDisabled: boolean;

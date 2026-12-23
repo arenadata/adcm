@@ -5,7 +5,7 @@ import cn from 'classnames';
 
 export interface DropPlaceholderNodeContentProps {
   node: ConfigurationNodeView;
-  onDrop: (node: ConfigurationNodeView, nodeRef: React.RefObject<HTMLElement>) => void;
+  onDrop: (node: ConfigurationNodeView, nodeRef: React.RefObject<HTMLElement | null>) => void;
   dataTest?: string;
 }
 

@@ -15,11 +15,12 @@ import { getWidthStyles } from '@uikit/Popover/Popover.utils';
 import { useForwardRef } from '@hooks';
 import type { ChildWithRef } from '@uikit/types/element.types';
 import type { PopoverOptions } from '@uikit/Popover/Popover.types';
+import { getElementRef } from '@utils/reactUtils';
 
 export interface PopoverProps extends PopoverOptions {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
-  triggerRef: React.RefObject<HTMLElement>;
+  triggerRef: React.RefObject<HTMLElement | null>;
   children: ChildWithRef;
   initialFocus?: number | React.MutableRefObject<HTMLElement | null>;
 }
@@ -51,24 +52,20 @@ const Popover: React.FC<PopoverProps> = ({
   const { getFloatingProps } = useInteractions([dismiss, role]);
 
   const popoverPanel = React.Children.only(children);
-  const ref = useForwardRef(refs.setFloating, children.ref);
+  const ref = useForwardRef(refs.setFloating, getElementRef(children));
   const panelStyle = {
     ...(children.props.style ?? {}),
     maxWidth: '100vw',
     zIndex: 'var(--z-index-popover)',
     ...floatingStyles,
+    ...(dependencyWidth ? getWidthStyles(dependencyWidth, triggerRef) : {}),
   };
-  if (dependencyWidth) {
-    Object.entries(getWidthStyles(dependencyWidth, triggerRef)).forEach(([cssProperty, value]) => {
-      panelStyle[cssProperty] = value;
-    });
-  }
 
   return (
     <FloatingPortal>
       {isOpen && (
         <FloatingFocusManager context={context} initialFocus={initialFocus} returnFocus={false}>
-          {React.cloneElement(popoverPanel, { ref, ...children.props, style: panelStyle, ...getFloatingProps() })}
+          {React.cloneElement(popoverPanel, { ...children.props, ref, style: panelStyle, ...getFloatingProps() })}
         </FloatingFocusManager>
       )}
     </FloatingPortal>

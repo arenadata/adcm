@@ -9,7 +9,7 @@ export interface Scroll {
 }
 
 export interface ScrollBarProps extends Scroll {
-  contentRef: RefObject<HTMLDivElement>;
+  contentRef: RefObject<HTMLDivElement | null>;
   trackClasses?: string;
   thumbClasses?: string;
   thumbCaptureRadius?: number;
@@ -23,8 +23,8 @@ export interface GetScrollDataResponse {
 }
 
 export interface ScrollDataProps {
-  contentRef: RefObject<HTMLDivElement>;
-  trackRef: RefObject<HTMLDivElement>;
-  thumbRef: RefObject<HTMLDivElement>;
+  contentRef: RefObject<HTMLDivElement | null>;
+  trackRef: RefObject<HTMLDivElement | null>;
+  thumbRef: RefObject<HTMLDivElement | null>;
   orientation: ScrollOrientation;
 }

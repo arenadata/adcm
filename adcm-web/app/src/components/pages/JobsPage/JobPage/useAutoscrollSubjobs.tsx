@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import type { AdcmJob } from '@models/adcm';
 import { AdcmJobStatus } from '@models/adcm';
 
-export const useAutoScrollSubjobs = (tableRef: React.RefObject<HTMLTableElement>, job?: AdcmJob) => {
+export const useAutoScrollSubjobs = (tableRef: React.RefObject<HTMLTableElement | null>, job?: AdcmJob) => {
   const isAutoScrollInProgressRef = useRef(false);
   const [isAutoScroll, setIsAutoScroll] = useState(true);
 

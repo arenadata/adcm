@@ -3,7 +3,7 @@ import { Popover, PopoverPanelDefault, MultiSelectPanel } from '@uikit';
 
 export interface MappingItemSelectProps<T> {
   isOpen: boolean;
-  triggerRef: React.RefObject<HTMLElement>;
+  triggerRef: React.RefObject<HTMLElement | null>;
   options: SelectOption<T>[];
   value: T[];
   checkAllLabel: string;

@@ -70,8 +70,8 @@ const MonacoCodeEditor = ({
   onUnmount,
   onMarkersChange,
 }: MonacoCodeEditorProps) => {
-  const editorModelRef = useRef<CodeEditorModel | null>();
-  const editorRef = useRef<IStandaloneCodeEditor | null>();
+  const editorModelRef = useRef<CodeEditorModel | null>(null);
+  const editorRef = useRef<IStandaloneCodeEditor | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const callbacks = useRef({ onChange, onMarkersChange, onAutoComplete });
