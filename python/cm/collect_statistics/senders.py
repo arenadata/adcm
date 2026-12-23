@@ -15,8 +15,10 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 from time import sleep, time
+from urllib.parse import urlsplit
 
 from requests.exceptions import ConnectionError as RequestsConnectionError
+from requests.exceptions import RequestException
 from rest_framework.status import HTTP_201_CREATED, HTTP_405_METHOD_NOT_ALLOWED
 import requests
 
@@ -32,18 +34,23 @@ class SenderSettings:
     retries_frequency: int
     request_timeout: float
 
+    def __post_init__(self) -> None:
+        if urlsplit(self.url).scheme != "https":
+            raise ValueError(f"Statistics URL must use HTTPS: {self.url}")
+
 
 class StatisticSender(Sender[Path]):
-    __slots__ = ("settings",)
+    __slots__ = ("settings", "_url")
 
     def __init__(self, settings: SenderSettings):
         self.settings = settings
+        self._url = settings.url
 
     def send(self, targets: Collection[Path]) -> None:
         if not targets:
             return
 
-        self._check_connection()
+        self._url = self._check_connection()
 
         failed = deque()
 
@@ -69,28 +76,31 @@ class StatisticSender(Sender[Path]):
         with target.open(mode="rb") as f:
             try:
                 response = requests.post(
-                    url=self.settings.url,
+                    url=self._url,
                     headers={"Adcm-UUID": self.settings.adcm_uuid, "accept": "application/json"},
                     files={"file": f},
                     timeout=self.settings.request_timeout,
+                    allow_redirects=False,
                 )
             except RequestsConnectionError:
                 return False
 
         return response.status_code == HTTP_201_CREATED
 
-    def _check_connection(self) -> None:
-        """Expecting 405 response on HEAD request without headers"""
+    def _check_connection(self) -> str:
+        """Expecting 405 response on HEAD request without headers."""
 
         try:
             response = requests.head(url=self.settings.url, headers={}, timeout=self.settings.request_timeout)
-        except RequestsConnectionError as e:
+        except (RequestException, ValueError) as e:
             raise SenderConnectionError(f"Check connection: can't connect to {self.settings.url}") from e
 
         if response.status_code != HTTP_405_METHOD_NOT_ALLOWED:
             raise SenderConnectionError(
                 f"Check connection: wrong return code for {self.settings.url}: {response.status_code}"
             )
+
+        return self.settings.url
 
     @staticmethod
     def _sleep(timestamp: float, frequency: int) -> None:

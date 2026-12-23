@@ -86,6 +86,7 @@ class TestSender(unittest.TestCase):
                     headers={"Adcm-UUID": "TEST", "accept": "application/json"},
                     files={"file": mocked_open().__enter__()},
                     timeout=self.settings.request_timeout,
+                    allow_redirects=False,
                 )
             ]
             * 2,

@@ -12,6 +12,7 @@
 
 from abc import ABC, abstractmethod
 from collections.abc import Collection
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Generic, Protocol, TypedDict, TypeVar
 
@@ -47,6 +48,19 @@ class Encoder(Generic[T], ABC):
     @abstractmethod
     def decode(self, data: T) -> T:
         pass
+
+
+@dataclass(slots=True)
+class ADCMStatisticsDTO:
+    """ADCM instance information sent in the ``adcm`` block of the statistics JSON."""
+
+    uuid: str
+    version: str
+    is_internal: bool
+    is_celery_used: bool
+    celery_workers_count: int | None
+    is_vault_used: bool
+    is_consul_used: bool
 
 
 # Host Facts Section
