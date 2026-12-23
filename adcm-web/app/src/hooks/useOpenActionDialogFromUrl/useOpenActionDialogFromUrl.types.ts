@@ -1,6 +1,7 @@
 import type { AdcmDynamicAction } from '@models/adcm/dynamicAction';
 import type { AdcmCluster, AdcmService, AdcmServiceComponent, AdcmHostProvider } from '@models/adcm';
-import type { RootState, AppDispatch } from '@store/store';
+import type { ThunkAction, UnknownAction } from '@reduxjs/toolkit';
+import type { RootState } from '@store/store';
 
 export type EntityType = 'cluster' | 'service' | 'component' | 'hostProvider';
 
@@ -25,7 +26,9 @@ export type AdditionalDataMap = {
   hostProvider: never;
 };
 
-export type OpenDialogAction<T extends EntityType> = (params: EntityParamsMap[T]) => Parameters<AppDispatch>[0];
+export type OpenDialogAction<T extends EntityType> = (
+  params: EntityParamsMap[T],
+) => ThunkAction<unknown, RootState, unknown, UnknownAction>;
 
 export interface EntityConfig<T extends EntityType> {
   getEntity: (store: RootState) => EntityTypeMap[T] | null | undefined;

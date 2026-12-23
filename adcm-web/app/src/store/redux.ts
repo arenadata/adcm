@@ -5,6 +5,7 @@ import type {
   PayloadAction,
   ActionReducerMapBuilder,
   Draft,
+  SliceSelectors,
 } from '@reduxjs/toolkit';
 import {
   createSlice,
@@ -46,38 +47,40 @@ export function createListSlice<
 >(options: CreateListSliceOptions<S, CR>) {
   const { name, createInitialState, reducers, extraReducers } = options;
 
-  return createSlice({
+  const listReducers = {
+    setFilter(state: Draft<S>, action: PayloadAction<Partial<ExtractFilter<S>>>) {
+      state.filter = {
+        ...state.filter,
+        ...action.payload,
+      };
+      state.paginationParams.pageNumber = 0;
+    },
+    resetFilter(state: Draft<S>) {
+      const initialData = createInitialState();
+      state.filter = initialData.filter as Draft<S>['filter'];
+    },
+    setPaginationParams(state: Draft<S>, action: PayloadAction<PaginationParams>) {
+      state.paginationParams = action.payload;
+    },
+    setSortParams(state: Draft<S>, action: PayloadAction<ExtractSortParams<S>>) {
+      state.sortParams = action.payload as Draft<S>['sortParams'];
+    },
+    resetSortParams(state: Draft<S>) {
+      state.sortParams = createInitialState().sortParams as Draft<S>['sortParams'];
+    },
+    setRequestFrequency(state: Draft<S>, action: PayloadAction<number>) {
+      state.requestFrequency = action.payload;
+    },
+    cleanupList() {
+      return createInitialState();
+    },
+  };
+
+  // RTK 2 cannot infer reducer types through the spread, so pass them explicitly
+  return createSlice<S, CR & typeof listReducers, string, SliceSelectors<S>>({
     name,
     initialState: createInitialState(),
-    reducers: {
-      ...reducers,
-      setFilter(state, action: PayloadAction<Partial<ExtractFilter<S>>>) {
-        state.filter = {
-          ...state.filter,
-          ...action.payload,
-        };
-        state.paginationParams.pageNumber = 0;
-      },
-      resetFilter(state) {
-        const initialData = createInitialState();
-        state.filter = initialData.filter as Draft<ExtractFilter<S>>;
-      },
-      setPaginationParams(state, action: PayloadAction<PaginationParams>) {
-        state.paginationParams = action.payload;
-      },
-      setSortParams(state, action: PayloadAction<ExtractSortParams<S>>) {
-        state.sortParams = action.payload as Draft<ExtractSortParams<S>>;
-      },
-      resetSortParams(state) {
-        state.sortParams = createInitialState().sortParams as Draft<ExtractSortParams<S>>;
-      },
-      setRequestFrequency(state, action: PayloadAction<number>) {
-        state.requestFrequency = action.payload;
-      },
-      cleanupList() {
-        return createInitialState();
-      },
-    },
+    reducers: { ...reducers, ...listReducers },
     extraReducers,
   });
 }

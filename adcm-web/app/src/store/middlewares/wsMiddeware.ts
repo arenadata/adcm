@@ -1,4 +1,4 @@
-import type { Action, AnyAction, Dispatch, Middleware, MiddlewareAPI } from 'redux';
+import type { Dispatch, Middleware, MiddlewareAPI, UnknownAction } from 'redux';
 import { wsHost } from '@constants';
 import type { AppStore, RootState } from '../store';
 import { wsActions, wsCreateConfigActions } from './wsMiddleware.constants';
@@ -12,7 +12,10 @@ const wsClient = new WsClient(`${wsHost}/ws/event/`);
 
 type WsActions = { [key: string]: ActionCreatorWithPayload<unknown> };
 
-const wsActionSuccessHandle = (message: AdcmBackendEvent, thunkAPI: MiddlewareAPI<Dispatch<AnyAction>, AppStore>) => {
+const wsActionSuccessHandle = (
+  message: AdcmBackendEvent,
+  thunkAPI: MiddlewareAPI<Dispatch<UnknownAction>, AppStore>,
+) => {
   if (wsCreateConfigActions.includes(message.event)) {
     createConfigrationEventHandle(message, thunkAPI);
   }
@@ -33,12 +36,12 @@ export const wsMiddleware: Middleware<
     }
   };
 
-  return (next) => (action: Action) => {
-    if (action.type === login.fulfilled.type || action.type === checkSession.fulfilled.type) {
+  return (next) => (action) => {
+    if (login.fulfilled.match(action) || checkSession.fulfilled.match(action)) {
       wsClient.open();
     }
 
-    if (action.type === logout.fulfilled.type) {
+    if (logout.fulfilled.match(action)) {
       wsClient.close();
     }
 
