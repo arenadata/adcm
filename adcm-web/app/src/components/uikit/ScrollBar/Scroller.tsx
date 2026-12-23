@@ -7,7 +7,7 @@ import s from './Scrollbar.module.scss';
 
 interface ScrollerProps extends PropsWithChildren {
   className?: string;
-  forwardRef?: RefObject<HTMLDivElement>;
+  forwardRef?: RefObject<HTMLDivElement | null>;
 }
 
 const Scroller = ({ children, className = '', forwardRef }: ScrollerProps) => {

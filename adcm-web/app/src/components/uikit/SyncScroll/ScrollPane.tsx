@@ -4,9 +4,15 @@ import { useSyncScrollContext } from './SyncScroll.context';
 import s from './ScrollPane.module.scss';
 import cn from 'classnames';
 
+interface ScrollPaneChildProps {
+  className?: string;
+  ref?: React.Ref<HTMLElement>;
+  'data-scrollpaneid'?: string;
+}
+
 export interface ScrollPaneProps {
   scrollPaneId: string;
-  children: React.ReactElement;
+  children: React.ReactElement<ScrollPaneChildProps>;
   hideScrollBars?: boolean;
   syncVertical?: boolean;
   syncHorizontal?: boolean;

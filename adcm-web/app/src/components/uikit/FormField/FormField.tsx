@@ -60,10 +60,8 @@ const FormField: React.FC<FormFieldProps> = ({
         onBlur={handleInputBlur}
       >
         {React.Children.only(
-          React.cloneElement(children, {
-            ...children.props,
-            hasError: isErrorField,
-          }),
+          // Fragment accepts only key and children
+          children.type === React.Fragment ? children : React.cloneElement(children, { hasError: isErrorField }),
         )}
         <Popover
           isOpen={isRealErrorOpen}

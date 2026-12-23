@@ -93,8 +93,7 @@ function SelectComponent<T>(
 }
 
 const Select = React.forwardRef(SelectComponent) as <T>(
-  _props: SelectProps<T>,
-  _ref: React.ForwardedRef<HTMLInputElement>,
+  _props: SelectProps<T> & React.RefAttributes<HTMLInputElement>,
 ) => ReturnType<typeof SelectComponent>;
 
 export default Select;
