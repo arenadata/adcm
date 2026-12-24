@@ -15,14 +15,13 @@ import { getWidthStyles } from '@uikit/Popover/Popover.utils';
 import { useForwardRef } from '@hooks';
 import type { ChildWithRef } from '@uikit/types/element.types';
 import type { PopoverOptions } from '@uikit/Popover/Popover.types';
-import { getElementRef } from '@utils/reactUtils';
 
 export interface PopoverProps extends PopoverOptions {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   triggerRef: React.RefObject<HTMLElement | null>;
   children: ChildWithRef;
-  initialFocus?: number | React.MutableRefObject<HTMLElement | null>;
+  initialFocus?: number | React.RefObject<HTMLElement | null>;
 }
 const Popover: React.FC<PopoverProps> = ({
   isOpen,
@@ -52,7 +51,7 @@ const Popover: React.FC<PopoverProps> = ({
   const { getFloatingProps } = useInteractions([dismiss, role]);
 
   const popoverPanel = React.Children.only(children);
-  const ref = useForwardRef(refs.setFloating, getElementRef(children));
+  const ref = useForwardRef(refs.setFloating, children.props.ref);
   const panelStyle = {
     ...(children.props.style ?? {}),
     maxWidth: '100vw',

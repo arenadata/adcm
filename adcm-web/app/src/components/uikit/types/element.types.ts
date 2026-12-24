@@ -7,4 +7,4 @@ type ChildProps = {
   onClick?: (event: React.MouseEvent) => void;
 };
 
-export type ChildWithRef = React.ReactElement<ChildProps> & { ref?: React.ForwardedRef<HTMLElement> };
+export type ChildWithRef = React.ReactElement<ChildProps>;
