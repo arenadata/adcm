@@ -20,7 +20,6 @@ import type { ChildWithRef } from '@uikit/types/element.types';
 import cn from 'classnames';
 import s from './Tooltip.module.scss';
 import { textToDataTestValue } from '@utils/dataTestUtils';
-import { getElementRef } from '@utils/reactUtils';
 
 export interface TooltipProps {
   label: React.ReactNode;
@@ -73,7 +72,7 @@ const Tooltip: React.FC<TooltipProps> = ({
 
   const { getReferenceProps, getFloatingProps } = useInteractions([hover, focus, click, dismiss, role]);
 
-  const ref = useForwardRef(refs.setReference, getElementRef(children));
+  const ref = useForwardRef(refs.setReference, children.props.ref);
 
   const targetElement = React.Children.only(children);
 

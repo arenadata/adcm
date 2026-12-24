@@ -1,7 +1,7 @@
-import type { MutableRefObject } from 'react';
+import type { RefObject } from 'react';
 import { useEffect } from 'react';
 
-type OutsideClickRefType = MutableRefObject<HTMLElement | null>;
+type OutsideClickRefType = RefObject<HTMLElement | null>;
 type OutsideClickCallbackType = (el: EventTarget | null) => void;
 
 export const useOutsideClick = (ref: OutsideClickRefType, callback: OutsideClickCallbackType) => {

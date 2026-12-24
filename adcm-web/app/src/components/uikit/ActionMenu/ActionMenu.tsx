@@ -7,7 +7,6 @@ import Popover from '@uikit/Popover/Popover';
 import PopoverPanelDefault from '@uikit/Popover/PopoverPanelDefault/PopoverPanelDefault';
 import SingleSelectPanel from '@uikit/Select/SingleSelect/SingleSelectPanel/SingleSelectPanel';
 import cn from 'classnames';
-import { getElementRef } from '@utils/reactUtils';
 
 type ActionMenuProps<T> = Omit<SingleSelectOptions<T>, 'noneLabel'> &
   Omit<PopoverOptions, 'dependencyWidth'> & {
@@ -25,7 +24,7 @@ const ActionMenu = <T,>({
 }: ActionMenuProps<T>) => {
   const [isOpen, setIsOpen] = useState(false);
   const localRef = useRef(null);
-  const reference = useForwardRef(localRef, getElementRef(children));
+  const reference = useForwardRef(localRef, children.props.ref);
 
   const handleChange = (val: T | null) => {
     setIsOpen(false);
