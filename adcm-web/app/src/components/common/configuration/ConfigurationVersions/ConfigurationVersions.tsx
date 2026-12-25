@@ -9,6 +9,7 @@ interface ConfigurationVersionsProps {
   setSelectedConfigId: (id: AdcmConfigShortView['id'] | null) => void;
   isShowDraft?: boolean;
   onSelectAction: (props: SelectVersionAction) => void;
+  isCompareAvailable?: boolean;
 }
 
 const ConfigurationVersions: React.FC<ConfigurationVersionsProps> = ({
@@ -17,6 +18,7 @@ const ConfigurationVersions: React.FC<ConfigurationVersionsProps> = ({
   setSelectedConfigId,
   isShowDraft,
   onSelectAction,
+  isCompareAvailable = true,
 }) => {
   return (
     <ConfigVersionPanel
@@ -25,6 +27,7 @@ const ConfigurationVersions: React.FC<ConfigurationVersionsProps> = ({
       selectedConfigId={selectedConfigId}
       onSelectConfigVersion={setSelectedConfigId}
       isShowDraft={isShowDraft}
+      isCompareAvailable={isCompareAvailable}
     />
   );
 };

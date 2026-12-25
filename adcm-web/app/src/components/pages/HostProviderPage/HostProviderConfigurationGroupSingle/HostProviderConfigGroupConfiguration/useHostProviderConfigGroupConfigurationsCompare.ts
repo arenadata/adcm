@@ -1,65 +1,53 @@
-import { useDispatch, useStore } from '@hooks';
-import { useCallback, useEffect } from 'react';
-import {
-  cleanupCompareSlice,
-  getLeftConfiguration,
-  getRightConfiguration,
-} from '@store/adcm/entityConfiguration/compareSlice';
+import { useMemo, useCallback } from 'react';
+import { useStore } from '@hooks';
+import type { AdcmCompareCandidateObject, AdcmConfigCompareCandidate, AdcmConfigCompareSelection } from '@models/adcm';
+import { getCompareCandidateObjectIds } from '@models/adcm';
+import type { GetCompareCandidatesArgs } from '@api/adcm/configsCompareCandidates';
+import type { LoadEntityConfigurationArgs } from '@store/adcm/entityConfiguration/entityConfiguration.types';
+import { useEntityConfigurationsCompare } from '@commonComponents/configuration/useEntityConfigurationsCompare';
 
 export const useHostProviderConfigGroupConfigurationsCompare = () => {
-  const dispatch = useDispatch();
   const hostProvider = useStore(({ adcm }) => adcm.hostProvider.hostProvider);
   const hostProviderConfigGroup = useStore((s) => s.adcm.hostProviderConfigGroup.hostProviderConfigGroup);
-  const leftConfiguration = useStore(({ adcm }) => adcm.entityConfigurationCompare.leftConfiguration);
-  const rightConfiguration = useStore(({ adcm }) => adcm.entityConfigurationCompare.rightConfiguration);
 
-  useEffect(
-    () => () => {
-      dispatch(cleanupCompareSlice());
-    },
-    [hostProvider, dispatch],
+  const candidatesArgs = useMemo<GetCompareCandidatesArgs | null>(
+    () => (hostProviderConfigGroup?.id ? { objectType: 'config-group', objectId: hostProviderConfigGroup.id } : null),
+    [hostProviderConfigGroup?.id],
   );
 
-  const getLeftConfig = useCallback(
-    (configId: number) => {
-      if (hostProvider && hostProviderConfigGroup) {
-        dispatch(
-          getLeftConfiguration({
-            entityType: 'host-provider-config-group',
-            args: {
-              hostProviderId: hostProvider.id,
-              configGroupId: hostProviderConfigGroup.id,
-              configId,
-            },
-          }),
-        );
-      }
+  const currentObjectPath = useMemo<AdcmCompareCandidateObject[] | undefined>(() => {
+    if (!hostProvider || !hostProviderConfigGroup) return undefined;
+    return [
+      { id: hostProvider.id, type: 'provider', name: hostProvider.name },
+      { id: hostProviderConfigGroup.id, type: 'config_host_group', name: hostProviderConfigGroup.name },
+    ];
+  }, [hostProvider, hostProviderConfigGroup]);
+
+  const resolveConfigArgs = useCallback(
+    (
+      selection: AdcmConfigCompareSelection,
+      candidate?: AdcmConfigCompareCandidate,
+    ): LoadEntityConfigurationArgs | null => {
+      const ids = candidate
+        ? getCompareCandidateObjectIds(candidate)
+        : { hostProviderId: hostProvider?.id, configGroupId: hostProviderConfigGroup?.id };
+      if (!ids.hostProviderId || !ids.configGroupId) return null;
+      return {
+        entityType: 'host-provider-config-group',
+        args: {
+          hostProviderId: ids.hostProviderId,
+          configGroupId: ids.configGroupId,
+          configId: selection.configId,
+        },
+      };
     },
-    [hostProvider, hostProviderConfigGroup, dispatch],
+    [hostProvider?.id, hostProviderConfigGroup?.id],
   );
 
-  const getRightConfig = useCallback(
-    (configId: number) => {
-      if (hostProvider && hostProviderConfigGroup) {
-        dispatch(
-          getRightConfiguration({
-            entityType: 'host-provider-config-group',
-            args: {
-              hostProviderId: hostProvider.id,
-              configGroupId: hostProviderConfigGroup.id,
-              configId,
-            },
-          }),
-        );
-      }
-    },
-    [hostProvider, hostProviderConfigGroup, dispatch],
-  );
-
-  return {
-    leftConfiguration,
-    rightConfiguration,
-    getLeftConfig,
-    getRightConfig,
-  };
+  return useEntityConfigurationsCompare({
+    currentCandidateId: hostProviderConfigGroup?.id ?? null,
+    currentObjectPath,
+    candidatesArgs,
+    resolveConfigArgs,
+  });
 };

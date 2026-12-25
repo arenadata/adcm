@@ -1,0 +1,85 @@
+:global {
+  body.theme-dark {
+    --compare-tree-folder-color: var(--color-xgray-light);
+    --compare-tree-config-color: var(--color-xgray-light);
+    --compare-tree-hover-bg: var(--newDark30);
+    --compare-tree-selected-color: var(--color-xwhite);
+    --compare-tree-created-by: var(--color-xdark-metal);
+  }
+
+  body.theme-light {
+    --compare-tree-folder-color: var(--grayxLight);
+    --compare-tree-config-color: var(--grayxLight);
+    --compare-tree-hover-bg: var(--color-gray-5);
+    --compare-tree-selected-color: var(--darkx1);
+    --compare-tree-created-by: var(--color-adcmx);
+  }
+}
+
+.configurationCompareTreeSelect {
+  position: relative;
+
+  &__panel {
+    max-height: 360px;
+    overflow: auto;
+    padding: 8px 0;
+  }
+
+  &__folder {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    color: var(--compare-tree-folder-color);
+    cursor: pointer;
+    user-select: none;
+
+    &:hover {
+      background: var(--compare-tree-hover-bg);
+    }
+  }
+
+  &__folderTitle {
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  &__chevron {
+    flex-shrink: 0;
+    transition: transform 150ms;
+
+    &_collapsed {
+      transform: rotate(-90deg);
+    }
+  }
+
+  &__config {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px 6px 16px;
+    color: var(--compare-tree-config-color);
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 20px;
+
+    &:hover {
+      background: var(--compare-tree-hover-bg);
+    }
+
+    &_selected {
+      color: var(--compare-tree-selected-color);
+    }
+  }
+
+  &__createdBy {
+    margin-left: 8px;
+    color: var(--compare-tree-created-by);
+  }
+
+  &__children {
+    padding-left: 16px;
+  }
+}

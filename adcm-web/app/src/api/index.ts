@@ -7,6 +7,7 @@ export { AdcmBundlesApi } from './adcm/bundles';
 export { AdcmClusterMappingApi } from './adcm/clusterMapping';
 export { AdcmClusterHostsApi } from './adcm/clusterHosts';
 export { AdcmClusterConfigsApi } from './adcm/clusterConfigs';
+export { AdcmConfigsCompareCandidatesApi } from './adcm/configsCompareCandidates';
 export { AdcmClusterConfigGroupsApi } from './adcm/clusterGroupConfig';
 export { AdcmClusterGroupConfigsConfigsApi } from './adcm/clusterGroupConfigConfigs';
 export { AdcmHostProvidersApi } from './adcm/hostProviders';
