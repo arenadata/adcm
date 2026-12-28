@@ -15,6 +15,7 @@ from cm.models import TaskLog
 from cm.transition.status import StatusScenarios
 from core import secrets
 from core.action.job import JobRepoI, JobShortFilter
+from core.config import ConfigService
 from core.errors import NotFoundError
 from dishka import FromDishka
 from django.conf import settings
@@ -23,8 +24,16 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.status import HTTP_200_OK
 
+from api_v2.internal.compare_config import (
+    filter_compare_candidates_by_visible,
+    has_compare_view_permission,
+    resolve_compare_target,
+    to_compare_target,
+)
 from api_v2.internal.permissions import IsSuperUser
 from api_v2.internal.serializers import (
+    CompareCandidateSerializer,
+    CompareCandidatesRequestSerializer,
     StatusCheckerTokenSerializer,
     TaskExecutionPlanSerializer,
     represent_execution_plan,
@@ -91,3 +100,26 @@ class TaskExecutionPlanViewSet(TaskVisibilityMixin, ADCMGenericViewSet):
 
         serializer = self.get_serializer(execution_plan)
         return Response(serializer.data)
+
+
+class CompareCandidatesView(ADCMGenericViewSet):
+    serializer_class = CompareCandidatesRequestSerializer
+
+    @inject
+    def create(self, request: Request, config_service: FromDishka[ConfigService], *_, **__) -> Response:
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        object_type = serializer.validated_data["object"]["type"]
+        object_id = serializer.validated_data["object"]["id"]
+
+        target_object = resolve_compare_target(object_type=object_type, object_id=object_id)
+        if target_object is None or not has_compare_view_permission(user=request.user, object_=target_object):
+            return Response(data=[], status=HTTP_200_OK)
+
+        candidates = config_service.retrieve_compare_candidates(target=to_compare_target(target_object))
+        candidates = filter_compare_candidates_by_visible(
+            candidates=candidates, object_=target_object, user=request.user
+        )
+
+        return Response(data=CompareCandidateSerializer(candidates, many=True).data, status=HTTP_200_OK)

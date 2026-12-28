@@ -1,47 +1,77 @@
 import type React from 'react';
-import { useEffect, useMemo, useState } from 'react';
-import { DialogV2, LabeledField, Select } from '@uikit';
-import type { AdcmConfigShortView, AdcmConfiguration, AdcmFullConfigurationInfo } from '@models/adcm';
-import type { SelectOption } from '@uikit/Select/Select.types';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { DialogV2, LabeledField } from '@uikit';
+import type {
+  AdcmCompareCandidateObject,
+  AdcmConfigCompareCandidate,
+  AdcmConfigCompareSelection,
+  AdcmConfiguration,
+  AdcmFullConfigurationInfo,
+} from '@models/adcm';
 import CompareJson from '@uikit/CompareJson/CompareJson';
 import cn from 'classnames';
 import s from './ConfigurationCompareDialog.module.scss';
 import type { JSONObject } from '@models/json';
 import { getCompareView } from './CompareConfiguration.utils';
-import { prepareDate, renderConfigContent, createConfigSelectItem } from './ConfigurationCompareDialog.helpers';
+import { findConfigInCandidates } from './compareCandidatesTree.utils';
+import ConfigurationCompareTreeSelect from './ConfigurationCompareTreeSelect';
 import { useStore } from '@hooks';
 
 export type ConfigurationsCompareOptions = {
   leftConfiguration: AdcmFullConfigurationInfo | null;
   rightConfiguration: AdcmFullConfigurationInfo | null;
-  getLeftConfig: (id: AdcmConfigShortView['id']) => void;
-  getRightConfig: (id: AdcmConfigShortView['id']) => void;
+  getLeftConfig: (selection: AdcmConfigCompareSelection, candidate?: AdcmConfigCompareCandidate) => void;
+  getRightConfig: (selection: AdcmConfigCompareSelection, candidate?: AdcmConfigCompareCandidate) => void;
+  compareCandidates?: AdcmConfigCompareCandidate[];
+  currentCandidateId?: number | null;
+  currentObjectPath?: AdcmCompareCandidateObject[];
+  isCompareAvailable?: boolean;
 };
 
 interface ConfigurationCompareDialogProps {
-  leftConfigId: number | null;
-  rightConfigId: number | null;
+  leftSelection: AdcmConfigCompareSelection | null;
+  rightSelection: AdcmConfigCompareSelection | null;
   compareOptions: ConfigurationsCompareOptions;
   draftConfiguration: AdcmConfiguration | null;
   onClose: () => void;
-  configVersions: AdcmConfigShortView[];
 }
 
 const noDialogControl = <></>;
 
+const resolveConfigurationForSelection = (
+  selection: AdcmConfigCompareSelection | null,
+  storeConfiguration: AdcmFullConfigurationInfo | null,
+  draftConfiguration: AdcmFullConfigurationInfo | null,
+): AdcmFullConfigurationInfo | null => {
+  if (!selection) return null;
+  if (selection.configId === 0) return draftConfiguration;
+  if (storeConfiguration?.id === selection.configId) return storeConfiguration;
+  return null;
+};
+
+const toCompareView = (configuration: AdcmFullConfigurationInfo | null): JSONObject | null => {
+  if (!configuration?.configuration) return null;
+  const { schema, configurationData, attributes } = configuration.configuration;
+  return getCompareView(schema, configurationData, attributes);
+};
+
 const ConfigurationCompareDialog: React.FC<ConfigurationCompareDialogProps> = ({
   onClose,
-  leftConfigId,
-  rightConfigId,
+  leftSelection,
+  rightSelection,
   draftConfiguration,
-  configVersions,
-  compareOptions: { leftConfiguration, rightConfiguration, getLeftConfig, getRightConfig },
+  compareOptions: {
+    leftConfiguration,
+    rightConfiguration,
+    getLeftConfig,
+    getRightConfig,
+    compareCandidates = [],
+    currentCandidateId = null,
+  },
 }) => {
-  const [localLeftConfigId, setLocalLeftConfigId] = useState<number | null>(null);
-  const [localRightConfigId, setLocalRightConfigId] = useState<number | null>(null);
-  const [leftViewData, setLeftViewData] = useState<JSONObject | null>(null);
-  const [rightViewData, setRightViewData] = useState<JSONObject | null>(null);
-  const isOpen = localLeftConfigId !== null && localRightConfigId !== null;
+  const [localLeftSelection, setLocalLeftSelection] = useState<AdcmConfigCompareSelection | null>(null);
+  const [localRightSelection, setLocalRightSelection] = useState<AdcmConfigCompareSelection | null>(null);
+  const isOpen = localLeftSelection !== null && localRightSelection !== null;
 
   const username = useStore((state) => state.auth.username);
 
@@ -58,64 +88,62 @@ const ConfigurationCompareDialog: React.FC<ConfigurationCompareDialogProps> = ({
     };
   }, [draftConfiguration, username]);
 
-  const localLeftConfiguration = localLeftConfigId === 0 ? draftFullConfigurationInfo : leftConfiguration;
-  const localRightConfiguration = localRightConfigId === 0 ? draftFullConfigurationInfo : rightConfiguration;
+  const localLeftConfiguration = resolveConfigurationForSelection(
+    localLeftSelection,
+    leftConfiguration,
+    draftFullConfigurationInfo,
+  );
+  const localRightConfiguration = resolveConfigurationForSelection(
+    localRightSelection,
+    rightConfiguration,
+    draftFullConfigurationInfo,
+  );
+
+  const leftViewData = useMemo(() => toCompareView(localLeftConfiguration), [localLeftConfiguration]);
+  const rightViewData = useMemo(() => toCompareView(localRightConfiguration), [localRightConfiguration]);
 
   useEffect(() => {
-    setLocalLeftConfigId(leftConfigId);
-    setLocalRightConfigId(rightConfigId);
-  }, [leftConfigId, rightConfigId, setLocalLeftConfigId, setLocalRightConfigId]);
-
-  useEffect(() => {
-    localLeftConfigId && getLeftConfig(localLeftConfigId);
-  }, [localLeftConfigId, getLeftConfig]);
-
-  useEffect(() => {
-    localRightConfigId && getRightConfig(localRightConfigId);
-  }, [localRightConfigId, getRightConfig]);
-
-  useEffect(() => {
-    if (localLeftConfiguration?.configuration) {
-      const { schema, configurationData, attributes } = localLeftConfiguration.configuration;
-      const compareView = getCompareView(schema, configurationData, attributes);
-      setLeftViewData(compareView);
-    }
-  }, [setLeftViewData, localLeftConfiguration?.configuration]);
-
-  useEffect(() => {
-    if (localRightConfiguration?.configuration) {
-      const { schema, configurationData, attributes } = localRightConfiguration.configuration;
-      const compareView = getCompareView(schema, configurationData, attributes);
-      setRightViewData(compareView);
-    }
-  }, [setRightViewData, localRightConfiguration?.configuration]);
-
-  const ConfigSelectItem = useMemo(() => createConfigSelectItem(configVersions), [configVersions]);
-
-  const configsOptions = useMemo(() => {
-    const options: SelectOption<number>[] = configVersions.map((config) => {
-      const date = prepareDate(config.creationTime);
-      const description = config.description || String(config.id);
-      return {
-        value: config.id,
-        label: `${date} - ${description}`,
-        ItemComponent: ConfigSelectItem,
-      };
+    setLocalLeftSelection((prev) => {
+      if (leftSelection == null) return null;
+      if (prev?.configId === leftSelection.configId && prev?.candidateId === leftSelection.candidateId) {
+        return prev;
+      }
+      return leftSelection;
     });
+    setLocalRightSelection((prev) => {
+      if (rightSelection == null) return null;
+      if (prev?.configId === rightSelection.configId && prev?.candidateId === rightSelection.candidateId) {
+        return prev;
+      }
+      return rightSelection;
+    });
+  }, [leftSelection, rightSelection]);
 
-    if (draftFullConfigurationInfo !== null) {
-      options.unshift({
-        value: 0,
-        label: 'now - Draft Configuration',
-        ItemComponent: ConfigSelectItem,
-      });
-    }
-    return options;
-  }, [configVersions, draftFullConfigurationInfo, ConfigSelectItem]);
+  const compareCandidatesRef = useRef(compareCandidates);
+  compareCandidatesRef.current = compareCandidates;
 
-  const handleRenderConfigValue = (value: number | null) => {
-    return renderConfigContent(value, configVersions);
-  };
+  const leftConfigId = localLeftSelection?.configId;
+  const leftCandidateId = localLeftSelection?.candidateId;
+  const rightConfigId = localRightSelection?.configId;
+  const rightCandidateId = localRightSelection?.candidateId;
+
+  useEffect(() => {
+    if (leftConfigId == null || leftCandidateId == null || leftConfigId === 0) return;
+
+    const selection = { configId: leftConfigId, candidateId: leftCandidateId };
+    const found = findConfigInCandidates(compareCandidatesRef.current, leftConfigId, leftCandidateId);
+    getLeftConfig(selection, found?.candidate);
+  }, [leftConfigId, leftCandidateId, getLeftConfig]);
+
+  useEffect(() => {
+    if (rightConfigId == null || rightCandidateId == null || rightConfigId === 0) return;
+
+    const selection = { configId: rightConfigId, candidateId: rightCandidateId };
+    const found = findConfigInCandidates(compareCandidatesRef.current, rightConfigId, rightCandidateId);
+    getRightConfig(selection, found?.candidate);
+  }, [rightConfigId, rightCandidateId, getRightConfig]);
+
+  const draftIdForTree = draftFullConfigurationInfo !== null ? currentCandidateId : null;
 
   if (!isOpen) return null;
 
@@ -130,19 +158,19 @@ const ConfigurationCompareDialog: React.FC<ConfigurationCompareDialogProps> = ({
       <div>
         <div className={s.configurationCompareDialog__toolbar}>
           <LabeledField label="Left Configuration">
-            <Select
-              options={configsOptions}
-              value={localLeftConfigId}
-              onChange={setLocalLeftConfigId}
-              renderValue={handleRenderConfigValue}
+            <ConfigurationCompareTreeSelect
+              candidates={compareCandidates}
+              value={localLeftSelection}
+              onChange={setLocalLeftSelection}
+              draftCandidateId={draftIdForTree}
             />
           </LabeledField>
           <LabeledField label="Right Configuration">
-            <Select
-              options={configsOptions}
-              value={localRightConfigId}
-              onChange={setLocalRightConfigId}
-              renderValue={handleRenderConfigValue}
+            <ConfigurationCompareTreeSelect
+              candidates={compareCandidates}
+              value={localRightSelection}
+              onChange={setLocalRightSelection}
+              draftCandidateId={draftIdForTree}
             />
           </LabeledField>
         </div>

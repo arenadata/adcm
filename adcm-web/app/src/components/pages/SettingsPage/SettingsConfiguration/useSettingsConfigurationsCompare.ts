@@ -1,51 +1,21 @@
-import { useDispatch, useStore } from '@hooks';
-import { useCallback, useEffect } from 'react';
-import {
-  cleanupCompareSlice,
-  getLeftConfiguration,
-  getRightConfiguration,
-} from '@store/adcm/entityConfiguration/compareSlice';
+import { useCallback } from 'react';
+import type { AdcmConfigCompareSelection } from '@models/adcm';
+import type { LoadEntityConfigurationArgs } from '@store/adcm/entityConfiguration/entityConfiguration.types';
+import { useEntityConfigurationsCompare } from '@commonComponents/configuration/useEntityConfigurationsCompare';
 
 export const useSettingsConfigurationsCompare = () => {
-  const dispatch = useDispatch();
-  const leftConfiguration = useStore(({ adcm }) => adcm.entityConfigurationCompare.leftConfiguration);
-  const rightConfiguration = useStore(({ adcm }) => adcm.entityConfigurationCompare.rightConfiguration);
-
-  useEffect(
-    () => () => {
-      dispatch(cleanupCompareSlice());
-    },
-    [dispatch],
+  const resolveConfigArgs = useCallback(
+    (selection: AdcmConfigCompareSelection): LoadEntityConfigurationArgs | null => ({
+      entityType: 'settings',
+      args: { configId: selection.configId },
+    }),
+    [],
   );
 
-  const getLeftConfig = useCallback(
-    (configId: number) => {
-      dispatch(
-        getLeftConfiguration({
-          entityType: 'settings',
-          args: { configId },
-        }),
-      );
-    },
-    [dispatch],
-  );
-
-  const getRightConfig = useCallback(
-    (configId: number) => {
-      dispatch(
-        getRightConfiguration({
-          entityType: 'settings',
-          args: { configId },
-        }),
-      );
-    },
-    [dispatch],
-  );
-
-  return {
-    leftConfiguration,
-    rightConfiguration,
-    getLeftConfig,
-    getRightConfig,
-  };
+  return useEntityConfigurationsCompare({
+    currentCandidateId: 0,
+    currentObjectPath: [{ id: 0, type: 'cluster', name: 'Settings' }],
+    candidatesArgs: null,
+    resolveConfigArgs,
+  });
 };

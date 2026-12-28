@@ -1,54 +1,43 @@
-import { useDispatch, useStore } from '@hooks';
-import { useCallback, useEffect } from 'react';
-import {
-  cleanupCompareSlice,
-  getLeftConfiguration,
-  getRightConfiguration,
-} from '@store/adcm/entityConfiguration/compareSlice';
+import { useMemo, useCallback } from 'react';
+import { useStore } from '@hooks';
+import type { AdcmCompareCandidateObject, AdcmConfigCompareCandidate, AdcmConfigCompareSelection } from '@models/adcm';
+import { getCompareCandidateObjectIds } from '@models/adcm';
+import type { GetCompareCandidatesArgs } from '@api/adcm/configsCompareCandidates';
+import type { LoadEntityConfigurationArgs } from '@store/adcm/entityConfiguration/entityConfiguration.types';
+import { useEntityConfigurationsCompare } from '@commonComponents/configuration/useEntityConfigurationsCompare';
 
 export const useHostProviderPrimaryConfigurationsCompare = () => {
-  const dispatch = useDispatch();
   const hostProvider = useStore(({ adcm }) => adcm.hostProvider.hostProvider);
-  const leftConfiguration = useStore(({ adcm }) => adcm.entityConfigurationCompare.leftConfiguration);
-  const rightConfiguration = useStore(({ adcm }) => adcm.entityConfigurationCompare.rightConfiguration);
 
-  useEffect(
-    () => () => {
-      dispatch(cleanupCompareSlice());
-    },
-    [hostProvider, dispatch],
+  const candidatesArgs = useMemo<GetCompareCandidatesArgs | null>(
+    () => (hostProvider?.id ? { objectType: 'provider', objectId: hostProvider.id } : null),
+    [hostProvider?.id],
   );
 
-  const getLeftConfig = useCallback(
-    (configId: number) => {
-      hostProvider?.id &&
-        dispatch(
-          getLeftConfiguration({
-            entityType: 'host-provider',
-            args: { hostProviderId: hostProvider.id, configId },
-          }),
-        );
-    },
-    [hostProvider, dispatch],
+  const currentObjectPath = useMemo<AdcmCompareCandidateObject[] | undefined>(
+    () => (hostProvider ? [{ id: hostProvider.id, type: 'provider', name: hostProvider.name }] : undefined),
+    [hostProvider],
   );
 
-  const getRightConfig = useCallback(
-    (configId: number) => {
-      hostProvider?.id &&
-        dispatch(
-          getRightConfiguration({
-            entityType: 'host-provider',
-            args: { hostProviderId: hostProvider.id, configId },
-          }),
-        );
+  const resolveConfigArgs = useCallback(
+    (
+      selection: AdcmConfigCompareSelection,
+      candidate?: AdcmConfigCompareCandidate,
+    ): LoadEntityConfigurationArgs | null => {
+      const hostProviderId = candidate ? getCompareCandidateObjectIds(candidate).hostProviderId : hostProvider?.id;
+      if (!hostProviderId) return null;
+      return {
+        entityType: 'host-provider',
+        args: { hostProviderId, configId: selection.configId },
+      };
     },
-    [hostProvider, dispatch],
+    [hostProvider?.id],
   );
 
-  return {
-    leftConfiguration,
-    rightConfiguration,
-    getLeftConfig,
-    getRightConfig,
-  };
+  return useEntityConfigurationsCompare({
+    currentCandidateId: hostProvider?.id ?? null,
+    currentObjectPath,
+    candidatesArgs,
+    resolveConfigArgs,
+  });
 };

@@ -35,9 +35,14 @@ Selector: TypeAlias = dict[
         ADCMCoreType.PROVIDER,
         ADCMCoreType.HOST,
         "action_host_group",
+        "config_host_group",
     ],
     SelectorEntry,
 ]
 
-SelectorTargetDescriptor: TypeAlias = Descriptor[ADCMCoreType] | Descriptor[Literal[ADCMHostGroupType.ACTION]]
+SelectorTargetDescriptor: TypeAlias = (
+    Descriptor[ADCMCoreType]
+    | Descriptor[Literal[ADCMHostGroupType.ACTION]]
+    | Descriptor[Literal[ADCMHostGroupType.CONFIG]]
+)
 SelectorOwnerDescriptor: TypeAlias = Descriptor[ADCMCoreType]

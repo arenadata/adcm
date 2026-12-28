@@ -12,12 +12,14 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import Enum
 from typing import Any, Literal, NamedTuple, TypeAlias, TypedDict
 
 from typing_extensions import Self
 
 from core.config.constants import SYSTEM_CONFIG_CREATOR
+from core.object.types import FullSelectorEntry
 from core.spec.types import KEY_ROOT_PREFIX, KEY_SEPARATOR, FullSpecKey, LevelSpecKey
 from core.types import ConfigHostGroupDesc, ConfigID, CoreObjectDescriptor, PrototypeID
 
@@ -53,6 +55,27 @@ Prefix to put before first level name
 """
 
 PARAMETER_FILE_NAME_SEPARATOR = "."
+
+
+@dataclass(slots=True, frozen=True)
+class CompareCandidateConfig:
+    id: ConfigID
+    creation_time: datetime
+    is_current: bool
+    description: str
+    created_by: str
+
+
+@dataclass(slots=True, frozen=True)
+class CompareCandidate:
+    objects: list[FullSelectorEntry]
+    configs: list[CompareCandidateConfig]
+
+
+@dataclass(slots=True, frozen=True)
+class CompareCandidateSource:
+    target: CoreObjectDescriptor | ConfigHostGroupDesc
+    configs: list[CompareCandidateConfig]
 
 
 @dataclass(slots=True)

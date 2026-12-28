@@ -18,7 +18,17 @@ from tests.base import BaseTestCase
 from unittest_parametrize import ParametrizedTestCase, param, parametrize
 
 from cm.impl.object.repo import ObjectRepo
-from cm.models import ActionHostGroup, ADCMEntity, Cluster, Component, ContentType, Host, Provider, Service
+from cm.models import (
+    ActionHostGroup,
+    ADCMEntity,
+    Cluster,
+    Component,
+    ConfigHostGroup,
+    ContentType,
+    Host,
+    Provider,
+    Service,
+)
 from cm.tests.utils import gen_adcm, generate_hierarchy
 
 OBJECT_TYPE_PARAMS: Final = [param(object_type, id=object_type.value) for object_type in ADCMCoreType]
@@ -143,6 +153,43 @@ class TestObjectRepoBuildSelector(BaseTestCase):
             object_id=cls.cluster.id,
             object_type=ContentType.objects.get_for_model(Cluster),
             name="action group",
+            description="",
+        )
+        cls.service_action_host_group = ActionHostGroup.objects.create(
+            object_id=cls.service.id,
+            object_type=ContentType.objects.get_for_model(Service),
+            name="service action group",
+            description="",
+        )
+        cls.component_action_host_group = ActionHostGroup.objects.create(
+            object_id=cls.component.id,
+            object_type=ContentType.objects.get_for_model(Component),
+            name="component action group",
+            description="",
+        )
+
+        cls.cluster_config_group = ConfigHostGroup.objects.create(
+            object_id=cls.cluster.id,
+            object_type=ContentType.objects.get_for_model(Cluster),
+            name="cluster config group",
+            description="",
+        )
+        cls.service_config_group = ConfigHostGroup.objects.create(
+            object_id=cls.service.id,
+            object_type=ContentType.objects.get_for_model(Service),
+            name="service config group",
+            description="",
+        )
+        cls.component_config_group = ConfigHostGroup.objects.create(
+            object_id=cls.component.id,
+            object_type=ContentType.objects.get_for_model(Component),
+            name="component config group",
+            description="",
+        )
+        cls.provider_config_group = ConfigHostGroup.objects.create(
+            object_id=cls.provider.id,
+            object_type=ContentType.objects.get_for_model(Provider),
+            name="provider config group",
             description="",
         )
 
@@ -277,3 +324,100 @@ class TestObjectRepoBuildSelector(BaseTestCase):
         selectors = self.repo.build_selector(targets=targets)
 
         self.assertDictEqual(selectors, expected_selectors)
+
+    def test_host_group_selectors(self) -> None:
+        targets = [
+            Descriptor(id=self.action_host_group.id, type=ADCMHostGroupType.ACTION),
+            Descriptor(id=self.service_action_host_group.id, type=ADCMHostGroupType.ACTION),
+            Descriptor(id=self.component_config_group.id, type=ADCMHostGroupType.CONFIG),
+            Descriptor(id=self.provider_config_group.id, type=ADCMHostGroupType.CONFIG),
+        ]
+
+        selectors = self.repo.build_selector(targets=targets)
+
+        self.assertEqual(
+            selectors[targets[0]],
+            {
+                ADCMCoreType.CLUSTER.value: {"id": self.cluster.id, "name": self.cluster.name},
+                "action_host_group": {"id": self.action_host_group.id, "name": self.action_host_group.name},
+            },
+        )
+        self.assertEqual(
+            selectors[targets[1]],
+            {
+                ADCMCoreType.SERVICE.value: {"id": self.service.id, "name": self.service.display_name},
+                ADCMCoreType.CLUSTER.value: {"id": self.cluster.id, "name": self.cluster.name},
+                "action_host_group": {
+                    "id": self.service_action_host_group.id,
+                    "name": self.service_action_host_group.name,
+                },
+            },
+        )
+        self.assertEqual(
+            selectors[targets[2]],
+            {
+                ADCMCoreType.COMPONENT.value: {"id": self.component.id, "name": self.component.display_name},
+                ADCMCoreType.SERVICE.value: {"id": self.service.id, "name": self.service.display_name},
+                ADCMCoreType.CLUSTER.value: {"id": self.cluster.id, "name": self.cluster.name},
+                "config_host_group": {"id": self.component_config_group.id, "name": self.component_config_group.name},
+            },
+        )
+        self.assertEqual(
+            selectors[targets[3]],
+            {
+                ADCMCoreType.PROVIDER.value: {"id": self.provider.id, "name": self.provider.name},
+                "config_host_group": {"id": self.provider_config_group.id, "name": self.provider_config_group.name},
+            },
+        )
+
+    def test_config_host_group_selectors_query_count(self) -> None:
+        targets = [
+            Descriptor(id=self.cluster_config_group.id, type=ADCMHostGroupType.CONFIG),
+            Descriptor(id=self.service_config_group.id, type=ADCMHostGroupType.CONFIG),
+            Descriptor(id=self.component_config_group.id, type=ADCMHostGroupType.CONFIG),
+            Descriptor(id=self.provider_config_group.id, type=ADCMHostGroupType.CONFIG),
+        ]
+
+        # 1 query for all config groups + batched owner queries (independent of the number of groups).
+        with self.assertNumQueries(8):
+            self.repo.build_selector(targets=targets)
+
+    def test_action_host_group_selectors(self) -> None:
+        targets = [
+            Descriptor(id=self.action_host_group.id, type=ADCMHostGroupType.ACTION),
+            Descriptor(id=self.service_action_host_group.id, type=ADCMHostGroupType.ACTION),
+            Descriptor(id=self.component_action_host_group.id, type=ADCMHostGroupType.ACTION),
+        ]
+
+        selectors = self.repo.build_selector(targets=targets)
+
+        self.assertEqual(
+            selectors[targets[0]],
+            {
+                ADCMCoreType.CLUSTER.value: {"id": self.cluster.id, "name": self.cluster.name},
+                "action_host_group": {"id": self.action_host_group.id, "name": self.action_host_group.name},
+            },
+        )
+        self.assertEqual(
+            selectors[targets[1]],
+            {
+                ADCMCoreType.SERVICE.value: {"id": self.service.id, "name": self.service.display_name},
+                ADCMCoreType.CLUSTER.value: {"id": self.cluster.id, "name": self.cluster.name},
+                "action_host_group": {
+                    "id": self.service_action_host_group.id,
+                    "name": self.service_action_host_group.name,
+                },
+            },
+        )
+        self.assertEqual(
+            selectors[targets[2]],
+            {
+                ADCMCoreType.COMPONENT.value: {"id": self.component.id, "name": self.component.display_name},
+                ADCMCoreType.SERVICE.value: {"id": self.service.id, "name": self.service.display_name},
+                ADCMCoreType.CLUSTER.value: {"id": self.cluster.id, "name": self.cluster.name},
+                "action_host_group": {
+                    "id": self.component_action_host_group.id,
+                    "name": self.component_action_host_group.name,
+                },
+            },
+        )

@@ -11,7 +11,7 @@
 # limitations under the License.
 
 from collections.abc import Collection, Iterable
-from typing import Final, cast
+from typing import Final, Literal, cast
 import json
 
 from core.object.repo import ObjectRepoI
@@ -21,7 +21,7 @@ from django.db import connection
 from django.db.models import F, QuerySet, Value
 
 from cm.converters import core_type_to_model, model_name_to_core_type
-from cm.models import ActionHostGroup, Cluster, Component, Host, Provider, Service
+from cm.models import ActionHostGroup, Cluster, Component, ConfigHostGroup, Host, Provider, Service
 
 _SELECTOR_FIELDS_MAP: Final = {
     Cluster: {
@@ -111,12 +111,22 @@ def _build_selectors(
                     selectors[target] = {ADCMCoreType.ADCM: {"id": target.id, "name": "adcm"}}
 
             case ADCMHostGroupType.ACTION:
-                # Not batched: each action host group resolves its owner with separate queries,
-                # so the number of queries grows with the number of action host groups (N+1).
-                # Such a selector is only built for tasks on an action host group, and there are
-                # no real requests for selectors of many action host groups at once.
-                for target in entries:
-                    selectors[target] = _build_selector_single(target=target)
+                selectors.update(
+                    _build_host_group_selectors(
+                        group_model=ActionHostGroup,
+                        group_entry_key="action_host_group",  # TODO: ADCM-8638
+                        entries=entries,
+                    )
+                )
+
+            case ADCMHostGroupType.CONFIG:
+                selectors.update(
+                    _build_host_group_selectors(
+                        group_model=ConfigHostGroup,
+                        group_entry_key="config_host_group",  # TODO: ADCM-8638
+                        entries=entries,
+                    )
+                )
 
             case ADCMCoreType.CLUSTER:
                 name_by_id = dict(Cluster.objects.filter(id__in=ids).values_list("id", "name"))
@@ -201,6 +211,30 @@ def _build_selectors(
     return selectors
 
 
+def _build_host_group_selectors(
+    *,
+    group_model: type[ActionHostGroup] | type[ConfigHostGroup],
+    group_entry_key: Literal["action_host_group", "config_host_group"],
+    entries: list[SelectorTargetDescriptor],
+) -> dict[SelectorTargetDescriptor, Selector]:
+    ids = [target.id for target in entries]
+    groups_by_id = {group.pk: group for group in group_model.objects.filter(id__in=ids).select_related("object_type")}
+    owner_by_group_id = {
+        group_id: CoreObjectDescriptor(id=group.object_id, type=model_name_to_core_type(group.object_type.model))
+        for group_id, group in groups_by_id.items()
+    }
+    owner_selectors = _build_selectors(targets=set(owner_by_group_id.values()), owner=None)
+
+    selectors: dict[SelectorTargetDescriptor, Selector] = {}
+    for target in entries:
+        group = groups_by_id[target.id]
+        selector = dict(owner_selectors[owner_by_group_id[target.id]])
+        selector[group_entry_key] = {"id": group.pk, "name": group.name}
+        selectors[target] = selector
+
+    return selectors
+
+
 def _build_selector_single(
     target: SelectorTargetDescriptor,
     owner: SelectorOwnerDescriptor | None = None,
@@ -216,6 +250,15 @@ def _build_selector_single(
             )
             selector = _build_selector_single(target=group_owner, owner=owner)
             selector["action_host_group"] = {"id": group.pk, "name": group.name}
+            return selector
+
+        case ADCMHostGroupType.CONFIG:
+            group = ConfigHostGroup.objects.select_related("object_type").get(id=target.id)
+            group_owner = CoreObjectDescriptor(
+                id=group.object_id, type=model_name_to_core_type(group.object_type.model)
+            )
+            selector = _build_selector_single(target=group_owner, owner=owner)
+            selector["config_host_group"] = {"id": group.pk, "name": group.name}
             return selector
 
         case (

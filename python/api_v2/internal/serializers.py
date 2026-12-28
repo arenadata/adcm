@@ -51,6 +51,34 @@ from rest_framework.serializers import (
 )
 
 
+class CompareCandidateObjectSerializer(Serializer):
+    id = IntegerField()
+    type = CharField()
+
+
+class CompareCandidatesRequestSerializer(Serializer):
+    object = CompareCandidateObjectSerializer()
+
+
+class CompareCandidateObjectsSerializer(Serializer):
+    id = IntegerField()
+    name = CharField()
+    type = CharField()
+
+
+class CompareCandidateConfigSerializer(Serializer):
+    id = IntegerField()
+    creation_time = DateTimeField()
+    is_current = BooleanField()
+    description = CharField()
+    created_by = CharField()
+
+
+class CompareCandidateSerializer(Serializer):
+    objects = CompareCandidateObjectsSerializer(many=True)
+    configs = CompareCandidateConfigSerializer(many=True)
+
+
 class StatusCheckerTokenSerializer(Serializer):
     token = CharField(read_only=True, help_text="Status server shared-secret token for status checker")
 

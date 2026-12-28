@@ -3811,6 +3811,7 @@ components:
       - provider
       - host
       - action_host_group
+      - config_host_group
       type: string
       description: |-
         * `adcm` - adcm
@@ -3820,6 +3821,7 @@ components:
         * `provider` - provider
         * `host` - host
         * `action_host_group` - action_host_group
+        * `config_host_group` - config_host_group
     TaskRetrieveByJob:
       type: object
       properties:

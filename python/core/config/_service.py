@@ -26,6 +26,7 @@ from core.config._secrets import AnsibleSecrets
 from core.config._types import (
     Change,
     ChangeRequest,
+    CompareCandidate,
     ConfigOwner,
     Configuration,
     ConfigurationExtraInfo,
@@ -44,6 +45,8 @@ from core.config._validate import (
     Violations,
 )
 from core.config.constants import SYSTEM_CONFIG_CREATOR
+from core.object.repo import ObjectRepoI
+from core.object.utils import order_selector
 from core.result import Fail, Success, is_fail
 from core.settings import Directories
 from core.types import (
@@ -51,6 +54,7 @@ from core.types import (
     ActionID,
     ADCMCoreType,
     ADCMHostGroupType,
+    ConfigHostGroupDesc,
     ConfigID,
     CoreObjectDescriptor,
     Descriptor,
@@ -110,6 +114,7 @@ def return_as_is(x: str) -> str:
 @dataclass(slots=True)
 class ConfigService:
     repo: ConfigRepoI
+    object_repo: ObjectRepoI
     secrets: AnsibleSecrets
     directories: Directories
     variant_validators: VariantValidators
@@ -219,6 +224,18 @@ class ConfigService:
         self, objects: dict[ADCMCoreType, set[ObjectID]]
     ) -> dict[CoreObjectDescriptor, ConfigID]:
         return self.repo.retrieve_configs_with_revision(objects=objects)
+
+    def retrieve_compare_candidates(self, target: CoreObjectDescriptor | ConfigHostGroupDesc) -> list[CompareCandidate]:
+        sources = self.repo.retrieve_compare_candidates(target=target)
+        selectors = self.object_repo.build_selector(targets=[source.target for source in sources])
+
+        return [
+            CompareCandidate(
+                objects=order_selector(selector=selectors[source.target]),
+                configs=source.configs,
+            )
+            for source in sources
+        ]
 
     def prepare_revision_diffs(
         self,

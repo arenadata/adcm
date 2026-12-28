@@ -1,54 +1,40 @@
-import { useDispatch, useStore } from '@hooks';
-import { useCallback, useEffect } from 'react';
-import {
-  cleanupCompareSlice,
-  getLeftConfiguration,
-  getRightConfiguration,
-} from '@store/adcm/entityConfiguration/compareSlice';
+import { useMemo, useCallback } from 'react';
+import { useStore } from '@hooks';
+import type { AdcmCompareCandidateObject, AdcmConfigCompareCandidate, AdcmConfigCompareSelection } from '@models/adcm';
+import { getCompareCandidateObjectIds } from '@models/adcm';
+import type { GetCompareCandidatesArgs } from '@api/adcm/configsCompareCandidates';
+import type { LoadEntityConfigurationArgs } from '@store/adcm/entityConfiguration/entityConfiguration.types';
+import { useEntityConfigurationsCompare } from '@commonComponents/configuration/useEntityConfigurationsCompare';
 
 export const useClusterPrimaryConfigurationsCompare = () => {
-  const dispatch = useDispatch();
   const cluster = useStore(({ adcm }) => adcm.cluster.cluster);
-  const leftConfiguration = useStore(({ adcm }) => adcm.entityConfigurationCompare.leftConfiguration);
-  const rightConfiguration = useStore(({ adcm }) => adcm.entityConfigurationCompare.rightConfiguration);
 
-  useEffect(
-    () => () => {
-      dispatch(cleanupCompareSlice());
-    },
-    [cluster, dispatch],
+  const candidatesArgs = useMemo<GetCompareCandidatesArgs | null>(
+    () => (cluster?.id ? { objectType: 'cluster', objectId: cluster.id } : null),
+    [cluster?.id],
   );
 
-  const getLeftConfig = useCallback(
-    (configId: number) => {
-      cluster?.id &&
-        dispatch(
-          getLeftConfiguration({
-            entityType: 'cluster',
-            args: { clusterId: cluster.id, configId },
-          }),
-        );
-    },
-    [cluster, dispatch],
+  const currentObjectPath = useMemo<AdcmCompareCandidateObject[] | undefined>(
+    () => (cluster ? [{ id: cluster.id, type: 'cluster', name: cluster.name }] : undefined),
+    [cluster],
   );
 
-  const getRightConfig = useCallback(
-    (configId: number) => {
-      cluster?.id &&
-        dispatch(
-          getRightConfiguration({
-            entityType: 'cluster',
-            args: { clusterId: cluster.id, configId },
-          }),
-        );
+  const resolveConfigArgs = useCallback(
+    (
+      selection: AdcmConfigCompareSelection,
+      candidate?: AdcmConfigCompareCandidate,
+    ): LoadEntityConfigurationArgs | null => {
+      const clusterId = candidate ? getCompareCandidateObjectIds(candidate).clusterId : cluster?.id;
+      if (!clusterId) return null;
+      return { entityType: 'cluster', args: { clusterId, configId: selection.configId } };
     },
-    [cluster, dispatch],
+    [cluster?.id],
   );
 
-  return {
-    leftConfiguration,
-    rightConfiguration,
-    getLeftConfig,
-    getRightConfig,
-  };
+  return useEntityConfigurationsCompare({
+    currentCandidateId: cluster?.id ?? null,
+    currentObjectPath,
+    candidatesArgs,
+    resolveConfigArgs,
+  });
 };

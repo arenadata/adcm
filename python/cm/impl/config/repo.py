@@ -15,7 +15,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from itertools import chain
 from pathlib import Path
-from typing import Literal, overload
+from typing import Literal, TypeAlias, cast, overload
 
 from core import config
 from core.files.local import LocalPathResolver
@@ -23,6 +23,7 @@ from core.types import (
     ActionDescriptor,
     ADCMCoreType,
     ADCMHostGroupType,
+    ConfigHostGroupDesc,
     ConfigID,
     CoreObjectDescriptor,
     Descriptor,
@@ -33,12 +34,33 @@ from core.types import (
     PrototypeID,
 )
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import F, Q
+from django.db.models import F, Q, QuerySet
 
 from cm.converters import core_type_to_model
 from cm.impl.common.config_spec import build_defaults, build_specification
 from cm.impl.config.convert import convert_adcm_meta_to_attr, convert_attr_to_adcm_meta
-from cm.models import ADCM, Action, ConfigHostGroup, ConfigLog, MainObject, ObjectConfig, Prototype, PrototypeConfig
+from cm.models import (
+    ADCM,
+    Action,
+    Cluster,
+    Component,
+    ConfigHostGroup,
+    ConfigLog,
+    Host,
+    MainObject,
+    ObjectConfig,
+    ObjectType,
+    Prototype,
+    PrototypeConfig,
+    Provider,
+    Service,
+)
+
+CompareObject: TypeAlias = Cluster | Service | Component | Host | Provider | ConfigHostGroup
+MainCompareObject: TypeAlias = Cluster | Service | Component | Host | Provider
+MainCompareObjectQuerySet: TypeAlias = (
+    QuerySet[Cluster] | QuerySet[Service] | QuerySet[Component] | QuerySet[Host] | QuerySet[Provider]
+)
 
 
 @dataclass(slots=True)
@@ -80,6 +102,26 @@ class ConfigRepo(config.ConfigRepoI):
             values=configuration.values,
             attributes=configuration.attributes,
         )
+
+    def retrieve_compare_candidates(
+        self, target: CoreObjectDescriptor | ConfigHostGroupDesc
+    ) -> list[config.CompareCandidateSource]:
+        target_obj = _get_compare_target_object(target=target)
+        candidates_id_config_id = list(
+            _find_compare_candidates(obj=target_obj).order_by("id").values_list("id", "config_id")
+        )
+
+        config_logs_by_ref = _get_compare_config_logs_by_ref(
+            config_ids=[config_id for _, config_id in candidates_id_config_id if config_id is not None]
+        )
+
+        return [
+            config.CompareCandidateSource(
+                target=_to_compare_descriptor(object_id=object_id, target=target),
+                configs=config_logs_by_ref.get(config_id, []),
+            )
+            for object_id, config_id in candidates_id_config_id
+        ]
 
     # those overloads are required for some reason for pyright to understand it correctly,
     # see related case (not protocols, so it's different) in https://github.com/microsoft/pyright/issues/5718
@@ -413,3 +455,93 @@ def _to_configuration(values: dict, attrs: dict) -> config.Configuration:
     }
 
     return config.Configuration(values=values, attributes=attributes)
+
+
+def _get_compare_target_object(target: CoreObjectDescriptor | ConfigHostGroupDesc) -> CompareObject:
+    if target.type is ADCMHostGroupType.CONFIG:
+        return ConfigHostGroup.objects.get(id=target.id)
+
+    return cast(MainCompareObject, core_type_to_model(core_type=target.type).objects.get(id=target.id))
+
+
+def _to_compare_descriptor(
+    object_id: int, target: CoreObjectDescriptor | ConfigHostGroupDesc
+) -> CoreObjectDescriptor | ConfigHostGroupDesc:
+    if target.type is ADCMHostGroupType.CONFIG:
+        return Descriptor(id=object_id, type=ADCMHostGroupType.CONFIG)
+
+    return CoreObjectDescriptor(id=object_id, type=target.type)
+
+
+def _find_compare_candidates(obj: CompareObject) -> MainCompareObjectQuerySet | QuerySet[ConfigHostGroup]:
+    if isinstance(obj, ConfigHostGroup):
+        return _find_config_group_candidates(group=obj)
+
+    return _find_object_candidates(obj=obj)
+
+
+def _find_object_candidates(obj: MainCompareObject) -> MainCompareObjectQuerySet:
+    match obj:
+        case Cluster():
+            return Cluster.objects.filter(
+                prototype__type=ObjectType.CLUSTER,
+                prototype__name=obj.prototype.name,
+            )
+        case Service():
+            return Service.objects.filter(
+                prototype__type=ObjectType.SERVICE,
+                prototype__name=obj.prototype.name,
+            )
+        case Component():
+            return Component.objects.filter(
+                prototype__type=ObjectType.COMPONENT,
+                prototype__name=obj.prototype.name,
+                service__prototype__name=obj.service.prototype.name,
+            )
+        case Host():
+            return Host.objects.filter(
+                prototype__type=ObjectType.HOST,
+                prototype__name=obj.prototype.name,
+            )
+        case Provider():
+            return Provider.objects.filter(
+                prototype__type=ObjectType.PROVIDER,
+                prototype__name=obj.prototype.name,
+            )
+        case _:
+            return Cluster.objects.none()
+
+
+def _find_config_group_candidates(group: ConfigHostGroup) -> QuerySet[ConfigHostGroup]:
+    owner = group.object
+    if owner is None or not isinstance(owner, Cluster | Service | Component | Provider):
+        return ConfigHostGroup.objects.none()
+
+    owners = _find_object_candidates(obj=owner)
+    return ConfigHostGroup.objects.filter(
+        object_id__in=owners.values_list("id", flat=True),
+        object_type=ContentType.objects.get_for_model(model=owner.__class__),
+    )
+
+
+def _get_compare_config_logs_by_ref(config_ids: list[int]) -> dict[int, list[config.CompareCandidateConfig]]:
+    if not config_ids:
+        return {}
+
+    current_by_ref = dict(ObjectConfig.objects.filter(id__in=config_ids).values_list("id", "current"))
+    config_logs_by_ref = defaultdict(list)
+    config_logs = ConfigLog.objects.filter(obj_ref_id__in=config_ids).values(
+        "id", "date", "description", "created_by", "obj_ref_id"
+    )
+    for record in config_logs.order_by("-id"):
+        config_logs_by_ref[record["obj_ref_id"]].append(
+            config.CompareCandidateConfig(
+                id=record["id"],
+                creation_time=record["date"],
+                is_current=record["id"] == current_by_ref.get(record["obj_ref_id"]),
+                description=record["description"],
+                created_by=record["created_by"],
+            )
+        )
+
+    return config_logs_by_ref

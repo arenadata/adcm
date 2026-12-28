@@ -166,6 +166,7 @@ def build_config_service_with_fakes() -> tuple[ConfigService, FakeRepo]:
     )
     cs = ConfigService(
         repo=repo,
+        object_repo=None,
         secrets=FakeSecrets(),
         directories=directories,
         variant_validators=VariantValidators(main=FakeMainConfigVariantResolver, default=AlwaysPassValidator),

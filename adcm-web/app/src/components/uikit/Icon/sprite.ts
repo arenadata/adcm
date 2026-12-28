@@ -10,6 +10,7 @@ export const allowIconsNames = [
   'doc',
   'dots',
   'download',
+  'folder',
   'eye',
   'eye-crossed',
   'g1-actions',

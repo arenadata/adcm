@@ -14,6 +14,7 @@ interface ConfigVersionPanelProps {
   isShowDraft?: boolean;
   draftDescription?: string;
   onChangeDraftDescription?: (desc: string) => void;
+  isCompareAvailable?: boolean;
 }
 
 const getDraftVersionConfig = (draftDescription: string, username: string): ConfigVersion => ({
@@ -31,6 +32,7 @@ const ConfigVersionPanel: React.FC<ConfigVersionPanelProps> = ({
   selectedConfigId,
   isShowDraft = false,
   draftDescription = '',
+  isCompareAvailable = true,
 }) => {
   const panelRef = useRef<HTMLDivElement>(null);
   const username = useStore((state) => state.auth.username);
@@ -47,6 +49,7 @@ const ConfigVersionPanel: React.FC<ConfigVersionPanelProps> = ({
             isSelected={selectedConfigId === 0}
             isConfigurationUpdated={false}
             scrollContainerRef={panelRef}
+            isCompareAvailable={isCompareAvailable}
           />
         )}
         {configsVersions.map((config) => (
@@ -58,6 +61,7 @@ const ConfigVersionPanel: React.FC<ConfigVersionPanelProps> = ({
             isSelected={selectedConfigId === config.id}
             isConfigurationUpdated={isConfigurationUpdated && config.isCurrent}
             scrollContainerRef={panelRef}
+            isCompareAvailable={isCompareAvailable}
           />
         ))}
       </div>

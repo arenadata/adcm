@@ -15,6 +15,7 @@ interface ConfigVersionCellProps {
   isSelected: boolean;
   isConfigurationUpdated?: boolean;
   scrollContainerRef: React.RefObject<HTMLDivElement | null>;
+  isCompareAvailable?: boolean;
 }
 
 const prepareDate = (value: string) => {
@@ -28,6 +29,7 @@ const ConfigVersionCell: React.FC<ConfigVersionCellProps> = ({
   isSelected = false,
   isConfigurationUpdated = false,
   scrollContainerRef,
+  isCompareAvailable = true,
 }) => {
   const cellRef = useRef<HTMLDivElement>(null);
 
@@ -51,7 +53,7 @@ const ConfigVersionCell: React.FC<ConfigVersionCellProps> = ({
     {
       value: ConfigVersionAction.Compare,
       label: 'Compare',
-      disabled: isSelected,
+      disabled: !isCompareAvailable,
     },
   ];
 
@@ -84,7 +86,7 @@ const ConfigVersionCell: React.FC<ConfigVersionCellProps> = ({
         </div>
         <div onClick={(event) => event.stopPropagation()}>
           <ActionMenu placement="bottom-end" value={null} options={actionsOptions} onChange={handleSelectAction}>
-            <Button variant="tertiary" iconLeft="dots" disabled={isSelected} />
+            <Button variant="tertiary" iconLeft="dots" disabled={!isCompareAvailable} />
           </ActionMenu>
         </div>
       </div>
