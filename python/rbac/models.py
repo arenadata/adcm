@@ -16,6 +16,7 @@ from importlib import import_module
 from typing import TYPE_CHECKING, Any
 
 from cm.errors import raise_adcm_ex
+from cm.impl.locks.repo import pg_advisory_xact_lock
 from cm.models import ADCMEntity, Bundle, HostComponent, ProductCategory
 from django.contrib.auth.models import Group as AuthGroup
 from django.contrib.auth.models import Permission
@@ -46,6 +47,10 @@ from guardian.shortcuts import get_perms_for_model
 
 if TYPE_CHECKING:
     from rbac.roles import RoleApplyContext
+
+# Serialize RBAC policy applications to avoid concurrent permission-table deadlocks.
+_POLICY_APPLY_LOCK_NAMESPACE = 420000
+_POLICY_APPLY_LOCK_KEY = 0
 
 
 class ObjectType(TextChoices):
@@ -408,12 +413,17 @@ class Policy(Model):
 
     @atomic
     def apply_without_deletion(self):
+        self._lock_apply()
         self._apply_role()
 
     @atomic
     def apply(self, keep_objects: dict | None = None):
+        self._lock_apply()
         self.remove_permissions(keep_objects=keep_objects)
         self._apply_role()
+
+    def _lock_apply(self) -> None:
+        pg_advisory_xact_lock(namespace=_POLICY_APPLY_LOCK_NAMESPACE, key=_POLICY_APPLY_LOCK_KEY)
 
     def _apply_role(self) -> None:
         from rbac.roles import RoleApplyContext
