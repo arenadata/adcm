@@ -20,21 +20,20 @@ interface AdcmBundlesActionsState {
 const deleteBundles = createAsyncThunk(
   'adcm/bundlesActions/deleteBundles',
   async (selectedBundlesIds: number[], thunkAPI) => {
-    try {
-      const deletePromises = await Promise.allSettled(selectedBundlesIds.map((id) => AdcmBundlesApi.deleteBundle(id)));
-      const responsesList = rejectedFilter(deletePromises);
+    const deletePromises = await Promise.allSettled(selectedBundlesIds.map((id) => AdcmBundlesApi.deleteBundle(id)));
+    const responsesList = rejectedFilter(deletePromises);
 
-      if (responsesList.length > 0) {
-        throw responsesList[0];
-      }
-      const message =
-        selectedBundlesIds.length > 1 ? 'All selected bundles have been deleted' : 'The bundle has been deleted';
-      thunkAPI.dispatch(showSuccess({ message }));
-      return [];
-    } catch (error) {
-      thunkAPI.dispatch(showError({ message: getErrorMessage(error as RequestError) }));
+    if (responsesList.length > 0) {
+      responsesList.forEach((error) => {
+        thunkAPI.dispatch(showError({ message: getErrorMessage(error as RequestError) }));
+      });
       return thunkAPI.rejectWithValue([]);
     }
+
+    const message =
+      selectedBundlesIds.length > 1 ? 'All selected bundles have been deleted' : 'The bundle has been deleted';
+    thunkAPI.dispatch(showSuccess({ message }));
+    return [];
   },
 );
 
