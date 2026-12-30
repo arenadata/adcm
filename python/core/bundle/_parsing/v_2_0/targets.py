@@ -76,7 +76,10 @@ class Component(BundleModel, Generic[ActionScriptT]):
     requires: Annotated[list[ComponentRequiresSchema] | None, Field(default=None)]
 
 
-class Service(BundleModel, Generic[ActionScriptT]):
+ComponentT = TypeVar("ComponentT", bound=Component)
+
+
+class Service(BundleModel, Generic[ActionScriptT, ComponentT]):
     type: Literal["service"]
 
     name: str
@@ -103,7 +106,7 @@ class Service(BundleModel, Generic[ActionScriptT]):
     requires: Annotated[list[ServiceRequiresSchema] | None, Field(default=None)]
 
     components: Annotated[
-        dict[Name, Component[ActionScriptT]] | None, Field(default=None), BeforeValidator(init_not_defined_components)
+        dict[Name, ComponentT] | None, Field(default=None), BeforeValidator(init_not_defined_components)
     ]
 
 

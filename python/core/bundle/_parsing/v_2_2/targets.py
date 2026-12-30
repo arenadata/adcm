@@ -19,6 +19,7 @@ from core.bundle._parsing.v_2_0.targets import Component as ComponentV2
 from core.bundle._parsing.v_2_0.targets import Host as HostV2
 from core.bundle._parsing.v_2_0.targets import Provider as ProviderV2
 from core.bundle._parsing.v_2_0.targets import Service as ServiceV2
+from core.bundle._parsing.v_2_1.scripts import ClusterEntry, ProviderEntry, UpgradeEntry
 from core.bundle._parsing.v_2_1.targets import ADCMSchema as ADCMSchemaV2_1
 
 CurrentContractVersion: TypeAlias = Literal["2.2"]
@@ -26,25 +27,25 @@ MainVenv: TypeAlias = Literal["2.21"]
 ChildVenv: TypeAlias = Annotated[MainVenv | None, Field(default=None)]
 
 
-class Cluster(ClusterV2):
+class Cluster(ClusterV2[ClusterEntry, UpgradeEntry]):
     contract_version: CurrentContractVersion  # pyright: ignore[reportIncompatibleVariableOverride]
     venv: MainVenv  # pyright: ignore[reportIncompatibleVariableOverride]
 
 
-class Service(ServiceV2):
+class Component(ComponentV2[ClusterEntry]):
     venv: ChildVenv  # pyright: ignore[reportIncompatibleVariableOverride]
 
 
-class Component(ComponentV2):
+class Service(ServiceV2[ClusterEntry, Component]):
     venv: ChildVenv  # pyright: ignore[reportIncompatibleVariableOverride]
 
 
-class Provider(ProviderV2):
+class Provider(ProviderV2[ProviderEntry, UpgradeEntry]):
     contract_version: CurrentContractVersion  # pyright: ignore[reportIncompatibleVariableOverride]
     venv: MainVenv  # pyright: ignore[reportIncompatibleVariableOverride]
 
 
-class Host(HostV2):
+class Host(HostV2[ProviderEntry]):
     venv: ChildVenv  # pyright: ignore[reportIncompatibleVariableOverride]
 
 

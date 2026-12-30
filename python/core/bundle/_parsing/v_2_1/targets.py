@@ -43,11 +43,11 @@ class Cluster(ClusterV2[ClusterEntry, UpgradeEntry]):
     venv: MainVenv  # pyright: ignore[reportIncompatibleVariableOverride]
 
 
-class Service(ServiceV2[ClusterEntry]):
+class Component(ComponentV2[ClusterEntry]):
     venv: ChildVenv  # pyright: ignore[reportIncompatibleVariableOverride]
 
 
-class Component(ComponentV2[ClusterEntry]):
+class Service(ServiceV2[ClusterEntry, Component]):
     venv: ChildVenv  # pyright: ignore[reportIncompatibleVariableOverride]
 
 
