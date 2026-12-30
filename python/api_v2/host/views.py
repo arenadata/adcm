@@ -81,7 +81,12 @@ from api_v2.host.serializers import (
 )
 from api_v2.utils.audit import host_from_lookup, host_from_response, parent_host_from_lookup, update_host_name
 from api_v2.utils.di import inject
-from api_v2.views import ADCMGenericViewSet, ClusterHostOperationHandleExceptionMixin, ObjectWithStatusViewMixin
+from api_v2.views import (
+    ADCMGenericViewSet,
+    ClusterHostOperationHandleExceptionMixin,
+    ObjectWithStatusViewMixin,
+    with_natural_ordering_by_fqdn,
+)
 
 
 @extend_schema_view(
@@ -173,12 +178,10 @@ class HostViewSet(
     ListModelMixin,
     ADCMGenericViewSet,
 ):
-    queryset = (
-        Host.objects.select_related("provider", "cluster", "cluster__prototype", "prototype")
-        .prefetch_related(
+    queryset = with_natural_ordering_by_fqdn(
+        Host.objects.select_related("provider", "cluster", "cluster__prototype", "prototype").prefetch_related(
             "concerns", "hostcomponent_set__component__prototype", "duplicates__concerns", "duplicates__cluster"
         )
-        .order_by("fqdn")
     )
     permission_required = [VIEW_HOST_PERM]
     permission_classes = [IsAuthenticated, HostsPermissions]

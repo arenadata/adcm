@@ -37,14 +37,14 @@ from rest_framework.status import (
 )
 import core
 
+from api_v2.filters import HostGroupHostFilter
 from api_v2.generic.config.utils import ConfigSchemaMixin
 from api_v2.generic.config_host_group.filters import CHGFilter
 from api_v2.generic.config_host_group.permissions import CHGHostsPermissions, CHGPermissions
 from api_v2.generic.config_host_group.serializers import CHGSerializer, HostCHGSerializer
-from api_v2.host.filters import HostGroupHostFilter
 from api_v2.host.serializers import HostAddSerializer, HostShortSerializer
 from api_v2.utils.di import inject
-from api_v2.views import ADCMGenericViewSet
+from api_v2.views import ADCMGenericViewSet, with_natural_ordering_by_fqdn
 
 
 class CHGViewSet(
@@ -158,7 +158,9 @@ class CHGViewSet(
             .distinct()
         )
 
-        queryset = self.filter_queryset(hosts_qs.values("id", "fqdn").exclude(id__in=taken_host_id_qs).order_by("fqdn"))
+        queryset = self.filter_queryset(
+            with_natural_ordering_by_fqdn(hosts_qs.values("id", "fqdn").exclude(id__in=taken_host_id_qs))
+        )
 
         return Response(
             data=HostShortSerializer(instance=queryset, many=True).data,
@@ -176,7 +178,7 @@ class CHGViewSet(
     def host_candidates(self, request: Request, *args, **kwargs):  # noqa: ARG001, ARG002
         host_group: ConfigHostGroup = ConfigHostGroup.objects.get(pk=kwargs["pk"])
 
-        hosts = self.filter_queryset(host_group.host_candidate().order_by("fqdn"))
+        hosts = self.filter_queryset(with_natural_ordering_by_fqdn(host_group.host_candidate()))
 
         serializer = HostCHGSerializer(instance=hosts, many=True)
 
@@ -251,10 +253,8 @@ class CHGViewSet(
 
 
 class HostCHGViewSet(PermissionListMixin, GetParentObjectMixin, ListModelMixin, RetrieveModelMixin, ADCMGenericViewSet):
-    queryset = (
-        Host.objects.select_related("provider", "cluster")
-        .prefetch_related("concerns", "hostcomponent_set")
-        .order_by("fqdn")
+    queryset = with_natural_ordering_by_fqdn(
+        Host.objects.select_related("provider", "cluster").prefetch_related("concerns", "hostcomponent_set")
     )
     permission_classes = [IsAuthenticated, CHGHostsPermissions]
     permission_required = [VIEW_HOST_PERM]

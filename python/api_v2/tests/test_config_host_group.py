@@ -221,6 +221,45 @@ class TestClusterCHG(BaseClusterCHGTestCase):
             self.assertEqual(len(response.json()), 1)
             self.assertEqual(response.json()[0]["name"], new_host.name)
 
+    def test_host_candidates_natural_ordering(self):
+        """ADCM-8513: config-group host candidates are sorted by name in natural (numeric) order."""
+        for fqdn in ("host-10", "host-2", "host-20", "host-1"):
+            self.uc.add_host(provider=self.provider, fqdn=fqdn, cluster=self.cluster_1)
+
+        expected_names = ["host-1", "host-2", "host-10", "host-20"]
+
+        with self.subTest("Own group"):
+            response = self.client.v2[self.cluster_1, CONFIG_GROUPS, "host-candidates"].get()
+
+            self.assertEqual(response.status_code, HTTP_200_OK)
+            self.assertListEqual(
+                [entry["name"] for entry in response.json() if entry["name"] in set(expected_names)],
+                expected_names,
+            )
+
+        with self.subTest("Group"):
+            response = self.client.v2[self.cluster_1_host_group, "host-candidates"].get()
+
+            self.assertEqual(response.status_code, HTTP_200_OK)
+            self.assertListEqual(
+                [entry["name"] for entry in response.json() if entry["name"] in set(expected_names)],
+                expected_names,
+            )
+
+    def test_hosts_natural_ordering(self):
+        """ADCM-8513: config-group hosts are sorted by name in natural (numeric) order."""
+        for fqdn in ("host-10", "host-2", "host-20", "host-1"):
+            host = self.uc.add_host(provider=self.provider, fqdn=fqdn, cluster=self.cluster_1)
+            self.cluster_1_host_group.hosts.add(host)
+
+        response = self.client.v2[self.cluster_1_host_group, "hosts"].get()
+
+        self.assertEqual(response.status_code, HTTP_200_OK)
+        self.assertListEqual(
+            [entry["name"] for entry in response.json() if entry["name"] in {"host-1", "host-2", "host-10", "host-20"}],
+            ["host-1", "host-2", "host-10", "host-20"],
+        )
+
     def test_delete_host_success(self):
         response = self.client.v2[self.cluster_1_host_group, "hosts", self.host].delete()
 

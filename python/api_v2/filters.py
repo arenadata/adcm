@@ -15,10 +15,14 @@ from itertools import chain
 
 from cm.models import ADCMEntityStatus, Cluster, Component, Host, Service
 from cm.transition.status import StatusScenarios
+from core.constants import NUMERIC_COLLATION
 from core.status import FullStatusMap
 from django.db.models import Q, QuerySet
+from django.db.models.functions import Collate
 from django_filters import BaseInFilter, CharFilter, NumberFilter
+from django_filters.constants import EMPTY_VALUES
 from django_filters.filterset import BaseFilterSet, FilterSetMetaclass
+from django_filters.rest_framework import OrderingFilter
 from rest_framework.request import Request
 
 
@@ -290,3 +294,53 @@ class AdvancedFilterSet(BaseFilterSet, metaclass=AdvancedFilterSetMetaclass):
                 return queryset
             case 2:
                 return queryset.none()
+
+
+NATURAL_FQDN_COLLATE = Collate("fqdn", NUMERIC_COLLATION)
+
+
+class NaturalFQDNHostOrderingFilter(OrderingFilter):
+    """Order hosts by name using ICU numeric collation; other fields use regular DB ordering."""
+
+    def filter(self, qs, value):
+        if value in EMPTY_VALUES:
+            return qs
+
+        ordering = []
+        for param in value:
+            ordering_value = self.get_ordering_value(param)
+            descending = ordering_value.startswith("-")
+            field = ordering_value[1:] if descending else ordering_value
+
+            if field == "fqdn":
+                expression = NATURAL_FQDN_COLLATE
+                ordering.append(expression.desc() if descending else expression.asc())
+            else:
+                ordering.append(ordering_value)
+
+        return qs.order_by(*ordering)
+
+
+class HostGroupHostFilter(
+    AdvancedFilterSet,
+    char_fields=(("name", "fqdn"),),
+    number_fields=("id", ("hostprovider", "provider__id")),
+    with_object_status=True,
+):
+    name = CharFilter(label="Host name", field_name="fqdn", lookup_expr="icontains")
+    hostprovider_name = CharFilter(label="Hostprovider name", field_name="provider__name", lookup_expr="exact")
+    ordering = NaturalFQDNHostOrderingFilter(
+        fields={
+            "fqdn": "name",
+            "state": "state",
+            "id": "id",
+            "provider__name": "hostproviderName",
+        },
+        field_labels={
+            "name": "Name",
+            "id": "Id",
+            "state": "State",
+            "hostproviderName": "Hostprovider name",
+        },
+        label="ordering",
+    )

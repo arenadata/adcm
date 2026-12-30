@@ -13,6 +13,7 @@
 from collections.abc import Iterable
 from functools import reduce
 from typing import Any
+import re
 
 
 def get_nested(source: dict, path: Iterable[str]) -> Any:
@@ -42,3 +43,14 @@ def convert_keys_to_camel_case(value: Any) -> Any:
 def _to_camel_case(value: str) -> str:
     first, *rest = value.split("_")
     return f"{first}{''.join(part.capitalize() for part in rest)}"
+
+
+_NUMBER_SEQUENCE_RE = re.compile(r"([0-9]+)")
+
+
+def natural_sort_key(value: Any) -> Any:
+    """Return a sort key ordering digit sequences numerically (natural sort)."""
+    if not isinstance(value, str):
+        return value
+
+    return tuple((0, int(part)) if part.isdigit() else (1, part) for part in _NUMBER_SEQUENCE_RE.split(value))

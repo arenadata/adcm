@@ -19,6 +19,7 @@ from uuid import uuid4
 from core.action import ScriptType
 from core.concern.types import ConcernCause as _ConcernCause
 from core.concern.types import ConcernType as _ConcernType
+from core.constants import NUMERIC_COLLATION
 from core.legacy.action.process.types import ProcessState, ProcessStepState
 from core.logs import Severity
 from core.types import ADCMCoreType, ExtraActionTargetType
@@ -27,7 +28,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import models
 from django.db.models import QuerySet
-from django.db.models.functions import Lower
+from django.db.models.functions import Collate, Lower
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
 import core
@@ -535,6 +536,12 @@ class Host(ADCMEntity):
     __error_code__ = "HOST_NOT_FOUND"
 
     class Meta:
+        indexes = [
+            models.Index(
+                Collate("fqdn", NUMERIC_COLLATION),
+                name="cm_host_fqdn_numeric_idx",
+            )
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=["fqdn"], condition=models.Q(original=None), name="unique_host_fqdn_with_original"

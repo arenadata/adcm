@@ -25,3 +25,6 @@ MM_ACTION_NAMES = frozenset(
 )
 
 ADCM_DELETE_SERVICE_ACTION_NAME = "adcm_delete_service"
+
+# ICU collation with numeric ordering (`kn`) used for natural host name sorting.
+NUMERIC_COLLATION = "numeric"

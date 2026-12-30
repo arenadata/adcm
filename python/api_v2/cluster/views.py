@@ -180,7 +180,12 @@ from api_v2.utils.audit import (
     update_cluster_name,
 )
 from api_v2.utils.di import inject
-from api_v2.views import ADCMGenericViewSet, ClusterHostOperationHandleExceptionMixin, ObjectWithStatusViewMixin
+from api_v2.views import (
+    ADCMGenericViewSet,
+    ClusterHostOperationHandleExceptionMixin,
+    ObjectWithStatusViewMixin,
+    with_natural_ordering_by_fqdn,
+)
 
 
 @extend_schema_view(
@@ -555,7 +560,7 @@ class ClusterViewSet(
         methods=["get"],
         detail=True,
         url_path="statuses/hosts",
-        queryset=Host.objects.order_by("fqdn"),
+        queryset=with_natural_ordering_by_fqdn(Host.objects.all()),
         permission_required=[VIEW_HOST_PERM],
         filterset_class=ClusterStatusesHostFilter,
     )
@@ -673,7 +678,7 @@ class ClusterViewSet(
     )
     def mapping_hosts(self, request: Request, *args, **kwargs) -> Response:  # noqa: ARG002
         cluster = get_object_for_user(user=request.user, perms=VIEW_CLUSTER_PERM, klass=Cluster, id=kwargs["pk"])
-        queryset = self.filter_queryset(queryset=Host.objects.filter(cluster=cluster).order_by("fqdn"))
+        queryset = self.filter_queryset(queryset=with_natural_ordering_by_fqdn(Host.objects.filter(cluster=cluster)))
         serializer = self.get_serializer(instance=queryset, many=True)
 
         return Response(status=HTTP_200_OK, data=serializer.data)
@@ -845,8 +850,8 @@ class ClusterViewSet(
         cluster = get_object_for_user(user=request.user, perms=VIEW_CLUSTER_PERM, klass=Cluster, id=kwargs["pk"])
         candidates = find_host_candidates_for_cluster(cluster_id=cluster.pk, db=ClusterDB)
         hosts_allowed_for_user_query = get_objects_for_user(user=request.user, perms=VIEW_HOST_PERM, klass=Host)
-        candidates_allowed_for_user = hosts_allowed_for_user_query.filter(id__in=(c.id for c in candidates)).order_by(
-            "fqdn"
+        candidates_allowed_for_user = with_natural_ordering_by_fqdn(
+            hosts_allowed_for_user_query.filter(id__in=(c.id for c in candidates))
         )
         serializer = HostShortSerializer(instance=candidates_allowed_for_user, many=True)
         return Response(data=serializer.data, status=HTTP_200_OK)
@@ -949,10 +954,10 @@ class HostClusterViewSet(
     permission_classes = [IsAuthenticated, HostsClusterPermissions]
     # have to define it here for `ObjectWithStatusViewMixin` to be able to determine model related to view
     # don't use it directly, use `get_queryset`
-    queryset = (
-        Host.objects.select_related("cluster", "cluster__prototype", "provider", "prototype")
-        .prefetch_related("concerns", "hostcomponent_set__component__prototype")
-        .order_by("fqdn")
+    queryset = with_natural_ordering_by_fqdn(
+        Host.objects.select_related("cluster", "cluster__prototype", "provider", "prototype").prefetch_related(
+            "concerns", "hostcomponent_set__component__prototype"
+        )
     )
     filterset_class = ClusterHostFilter
     audit_model_hint = Host
@@ -972,10 +977,8 @@ class HostClusterViewSet(
             user=self.request.user, perms=VIEW_CLUSTER_PERM, klass=Cluster, id=self.kwargs["cluster_pk"]
         )
 
-        by_cluster_qs = (
-            get_objects_for_user(**self.get_get_objects_for_user_kwargs(self.queryset))
-            .filter(cluster=cluster)
-            .order_by("fqdn")
+        by_cluster_qs = with_natural_ordering_by_fqdn(
+            get_objects_for_user(**self.get_get_objects_for_user_kwargs(self.queryset)).filter(cluster=cluster)
         )
 
         if self.action == "statuses":

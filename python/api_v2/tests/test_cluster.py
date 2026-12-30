@@ -1104,6 +1104,23 @@ class TestClusterStatuses(ADCMDjangoAPISuite):
         self.assertTrue(response["count"] == len(response["results"]) == 1)
         self.assertEqual(response["results"][0]["id"], self.host_1.id)
 
+    def test_hosts_statuses_natural_ordering(self) -> None:
+        """ADCM-8513: hosts statuses are sorted by name in natural (numeric) order."""
+        for fqdn in ("host-10", "host-2", "host-20", "host-1"):
+            gen_host(provider=self.host_1.provider, cluster=self.cluster_1, fqdn=fqdn)
+
+        response = (self.client.v2[self.cluster_1] / "statuses" / "hosts").get()
+
+        self.assertEqual(response.status_code, HTTP_200_OK)
+        self.assertListEqual(
+            [
+                entry["name"]
+                for entry in response.json()["results"]
+                if entry["name"] in {"host-1", "host-2", "host-10", "host-20"}
+            ],
+            ["host-1", "host-2", "host-10", "host-20"],
+        )
+
     def test_components_of_service_statuses_success(self) -> None:
         manager = get_status_scenarios_manager()
         manager.set_status_map(self.status_map)
