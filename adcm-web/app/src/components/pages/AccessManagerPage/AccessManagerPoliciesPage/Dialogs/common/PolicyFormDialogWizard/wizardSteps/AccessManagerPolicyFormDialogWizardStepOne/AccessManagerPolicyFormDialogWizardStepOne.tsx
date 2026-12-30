@@ -68,7 +68,7 @@ const AccessManagerPolicyFormDialogWizardStepOne: React.FC<AccessManagerPolicyDi
         />
       </FormField>
 
-      <FormField label="Role">
+      <FormField label="Role" hasError={formData.roleId === null}>
         <Select
           placeholder="Select role"
           value={formData.roleId}
@@ -78,7 +78,7 @@ const AccessManagerPolicyFormDialogWizardStepOne: React.FC<AccessManagerPolicyDi
         />
       </FormField>
 
-      <FormField label="Groups">
+      <FormField label="Groups" hasError={formData.groupIds.length === 0}>
         <MultiSelect
           placeholder="Select groups"
           checkAllLabel="All groups"
