@@ -42,4 +42,4 @@ class TestExplicitVenvOfClusterObjects(GenericTestCase):
             self.uc.upload_bundle(BUNDLES_DIR / "component_with_new_venv")
 
         self.assertEqual(err.exception.code, "BUNDLE_DEFINITION_ERROR")
-        self.assertIn("Input should be '2.9' or '2.16'", err.exception.msg)
+        self.assertIn("Input should be '2.16' or '2.21'", err.exception.msg)
