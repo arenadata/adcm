@@ -27,7 +27,7 @@ from core.legacy.cluster.errors import (
 from core.types import ADCMCoreType, ADCMHostGroupType, CoreObjectDescriptor, HostGroupDescriptor
 from dishka import FromDishka
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import Case, CharField, Value, When
+from django.db.models import Case, CharField, QuerySet, Value, When
 from django_filters.rest_framework import DjangoFilterBackend
 from djangorestframework_camel_case.parser import (
     CamelCaseFormParser,
@@ -49,6 +49,7 @@ from rest_framework.routers import APIRootView
 from rest_framework.viewsets import GenericViewSet
 from use_cases.cluster.maintenance_mode import MMIsChangingError, MMIsNotAvailableError, MMValueError
 
+from api_v2.filters import NATURAL_FQDN_COLLATE
 from api_v2.utils.di import inject
 
 
@@ -314,3 +315,11 @@ def annotate_contract_version_status(contract_version_field: str, request: Reque
             output_field=CharField(),
         )
     }
+
+
+# utils
+
+
+def with_natural_ordering_by_fqdn(queryset: QuerySet) -> QuerySet:
+    """Return a queryset ordered by ``fqdn`` using the ICU numeric collation."""
+    return queryset.order_by(NATURAL_FQDN_COLLATE)

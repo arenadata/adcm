@@ -53,6 +53,7 @@ from rest_framework.status import (
     HTTP_204_NO_CONTENT,
 )
 
+from api_v2.filters import HostGroupHostFilter
 from api_v2.generic.action.audit import audit_action_viewset
 from api_v2.generic.action.utils import has_run_perms
 from api_v2.generic.action.views import ActionViewSet
@@ -72,9 +73,8 @@ from api_v2.generic.action_host_group.serializers import (
     AddHostSerializer,
     ShortHostSerializer,
 )
-from api_v2.host.filters import HostGroupHostFilter
 from api_v2.utils.di import inject
-from api_v2.views import ADCMGenericViewSet, with_group_object, with_parent_object
+from api_v2.views import ADCMGenericViewSet, with_group_object, with_natural_ordering_by_fqdn, with_parent_object
 
 _PARENT_PERMISSION_MAP: dict[ADCMCoreType, tuple[str, type[Model]]] = {
     ADCMCoreType.CLUSTER: (VIEW_CLUSTER_PERM, Cluster),
@@ -233,7 +233,7 @@ class ActionHostGroupViewSet(ADCMGenericViewSet):
                 message = f"Can't get host candidates for {parent.type}"
                 raise RuntimeError(message)
 
-        queryset = Host.objects.values("id", name=F("fqdn")).filter(id__in=host_ids).order_by("fqdn")
+        queryset = with_natural_ordering_by_fqdn(Host.objects.values("id", name=F("fqdn")).filter(id__in=host_ids))
         queryset = self.filter_queryset(queryset)
 
         return Response(data=list(queryset))
@@ -255,7 +255,7 @@ class ActionHostGroupViewSet(ADCMGenericViewSet):
 
         host_ids = self.action_host_group_service.get_host_candidates(group_id=int(pk))
 
-        queryset = Host.objects.values("id", name=F("fqdn")).filter(id__in=host_ids).order_by("fqdn")
+        queryset = with_natural_ordering_by_fqdn(Host.objects.values("id", name=F("fqdn")).filter(id__in=host_ids))
         queryset = self.filter_queryset(queryset)
 
         return Response(data=list(queryset))
@@ -408,7 +408,7 @@ class ActionHostGroupHostsViewSet(ADCMGenericViewSet):
         check_has_group_permissions(user=request.user, parent=parent, dto=VIEW_ONLY_NOT_FOUND)
         host_ids = self.repo.get_hosts(id=host_group.id)
 
-        queryset = Host.objects.values("id", name=F("fqdn")).filter(id__in=host_ids).order_by("fqdn")
+        queryset = with_natural_ordering_by_fqdn(Host.objects.values("id", name=F("fqdn")).filter(id__in=host_ids))
         queryset = self.filter_queryset(queryset)
 
         return Response(data=list(queryset))

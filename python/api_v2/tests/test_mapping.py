@@ -199,6 +199,19 @@ class TestMapping(ADCMDjangoAPISuite):
         # check sort by fqdn
         self.assertListEqual([h["name"] for h in response], sorted([self.host_1.fqdn, self.host_2.fqdn]))
 
+    def test_mapping_hosts_natural_ordering(self):
+        """ADCM-8513: mapping hosts are sorted by fqdn in natural (numeric) order."""
+        for fqdn in ("host-10", "host-2", "host-20", "host-1"):
+            self.uc.add_host(provider=self.provider, fqdn=fqdn, cluster=self.cluster_1)
+
+        response = self.client.v2[self.cluster_1, "mapping", "hosts"].get()
+
+        self.assertEqual(response.status_code, HTTP_200_OK)
+        self.assertListEqual(
+            [host["name"] for host in response.json() if host["name"] in {"host-1", "host-2", "host-10", "host-20"}],
+            ["host-1", "host-2", "host-10", "host-20"],
+        )
+
     def test_mapping_components_success(self):
         response = self.client.v2[self.cluster_1, "mapping", "components"].get()
 

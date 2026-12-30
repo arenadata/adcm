@@ -655,6 +655,32 @@ class TestActionHostGroup(ADCMDjangoAPISuite):
                 self.assertEqual(response.status_code, HTTP_200_OK)
                 self.assertListEqual(response.json(), expected)
 
+    def test_host_candidates_natural_ordering(self) -> None:
+        """ADCM-8513: action host group candidates are sorted by name in natural (numeric) order."""
+        for i in (10, 20):
+            self.uc.add_host(provider=self.provider, fqdn=f"host-{i}", cluster=self.cluster)
+
+        expected_names = ["host-1", "host-2", "host-10", "host-20"]
+        group = self.uc.create_action_host_group(name="Natural Order", owner=self.cluster)
+
+        with self.subTest("Own candidates"):
+            response = self.client.v2[self.cluster, ACTION_HOST_GROUPS, "host-candidates"].get()
+
+            self.assertEqual(response.status_code, HTTP_200_OK)
+            self.assertListEqual(
+                [entry["name"] for entry in response.json() if entry["name"] in set(expected_names)],
+                expected_names,
+            )
+
+        with self.subTest("Group candidates"):
+            response = self.client.v2[group, "host-candidates"].get()
+
+            self.assertEqual(response.status_code, HTTP_200_OK)
+            self.assertListEqual(
+                [entry["name"] for entry in response.json() if entry["name"] in set(expected_names)],
+                expected_names,
+            )
+
     def test_adcm_5689_string_pk_500(self) -> None:
         response = self.client.v2[self.cluster, ACTION_HOST_GROUPS, "s"].get()
 
@@ -720,6 +746,25 @@ class TestHostsInActionHostGroup(ADCMDjangoAPISuite):
 
                 self.assertEqual(response.status_code, HTTP_200_OK)
                 self.assertEqual(response.json(), expected)
+
+    def test_hosts_natural_ordering(self) -> None:
+        """ADCM-8513: action host group hosts are sorted by name in natural (numeric) order."""
+        for i in (10, 20):
+            host = self.uc.add_host(provider=self.provider, fqdn=f"host-{i}")
+            self.uc.add_host_to_cluster(cluster=self.cluster, host=host)
+
+        group = self.group_map[self.cluster]
+        self.uc.add_hosts_to_action_host_group(
+            group_id=group.id, hosts=[Host.objects.get(fqdn=f"host-{i}").id for i in (1, 2, 10, 20)]
+        )
+
+        response = self.client.v2[group, "hosts"].get()
+
+        self.assertEqual(response.status_code, HTTP_200_OK)
+        self.assertListEqual(
+            [entry["name"] for entry in response.json() if entry["name"] in {"host-1", "host-2", "host-10", "host-20"}],
+            ["host-1", "host-2", "host-10", "host-20"],
+        )
 
     def test_retrieve_host_from_group_success(self) -> None:
         host_1, host_2, *_ = self.hosts

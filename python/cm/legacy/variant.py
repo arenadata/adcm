@@ -13,6 +13,7 @@
 from collections.abc import Callable
 from functools import wraps
 
+from core.tools import natural_sort_key
 from django.core.exceptions import ObjectDoesNotExist
 
 from cm.errors import AdcmEx
@@ -71,10 +72,10 @@ def variant_service_in_cluster(**kwargs):
     if cluster is None:
         return out
 
-    for service in Service.objects.filter(cluster=cluster).order_by("prototype__name"):
+    for service in Service.objects.filter(cluster=cluster):
         out.append(service.prototype.name)
 
-    return out
+    return sorted(out, key=natural_sort_key)
 
 
 def variant_service_to_add(**kwargs):
@@ -83,14 +84,12 @@ def variant_service_to_add(**kwargs):
     if cluster is None:
         return out
 
-    for proto in (
-        Prototype.objects.filter(bundle=cluster.prototype.bundle, type="service")
-        .exclude(id__in=Service.objects.filter(cluster=cluster).values("prototype"))
-        .order_by("name")
+    for proto in Prototype.objects.filter(bundle=cluster.prototype.bundle, type="service").exclude(
+        id__in=Service.objects.filter(cluster=cluster).values("prototype")
     ):
         out.append(proto.name)
 
-    return out
+    return sorted(out, key=natural_sort_key)
 
 
 def var_host_and(cluster, args):  # noqa: ARG001
@@ -100,7 +99,7 @@ def var_host_and(cluster, args):  # noqa: ARG001
     if not args:
         return []
 
-    return sorted(set.intersection(*[set(a) for a in args]))
+    return list(set.intersection(*[set(a) for a in args]))
 
 
 def var_host_or(cluster, args):  # noqa: ARG001
@@ -110,7 +109,7 @@ def var_host_or(cluster, args):  # noqa: ARG001
     if not args:
         return []
 
-    return sorted(set.union(*[set(a) for a in args]))
+    return list(set.union(*[set(a) for a in args]))
 
 
 def var_host_get_service(cluster, args, func):
@@ -131,7 +130,7 @@ def var_host_get_component(cluster, args, service, func):
 def var_host_in_service(cluster, args):
     out = []
     service = var_host_get_service(cluster, args, "in_service")
-    for hostcomponent in HostComponent.objects.filter(cluster=cluster, service=service).order_by("host__fqdn"):
+    for hostcomponent in HostComponent.objects.filter(cluster=cluster, service=service):
         out.append(hostcomponent.host.fqdn)
 
     return out
@@ -141,7 +140,7 @@ def var_host_in_service(cluster, args):
 def var_host_not_in_service(cluster, args):
     out = []
     service = var_host_get_service(cluster, args, "not_in_service")
-    for host in Host.objects.filter(cluster=cluster).order_by("fqdn"):
+    for host in Host.objects.filter(cluster=cluster):
         if HostComponent.objects.filter(cluster=cluster, service=service, host=host):
             continue
 
@@ -152,7 +151,7 @@ def var_host_not_in_service(cluster, args):
 
 def var_host_in_cluster(cluster, args):  # noqa: ARG001
     out = []
-    for host in Host.objects.filter(cluster=cluster).order_by("fqdn"):
+    for host in Host.objects.filter(cluster=cluster):
         out.append(host.fqdn)
 
     return out
@@ -163,9 +162,7 @@ def var_host_in_component(cluster, args):
     out = []
     service = var_host_get_service(cluster, args, "in_component")
     comp = var_host_get_component(cluster, args, service, "in_component")
-    for hostcomponent in HostComponent.objects.filter(cluster=cluster, service=service, component=comp).order_by(
-        "host__fqdn",
-    ):
+    for hostcomponent in HostComponent.objects.filter(cluster=cluster, service=service, component=comp):
         out.append(hostcomponent.host.fqdn)
 
     return out
@@ -176,7 +173,7 @@ def var_host_not_in_component(cluster, args):
     out = []
     service = var_host_get_service(cluster, args, "not_in_component")
     comp = var_host_get_component(cluster, args, service, "not_in_component")
-    for host in Host.objects.filter(cluster=cluster).order_by("fqdn"):
+    for host in Host.objects.filter(cluster=cluster):
         if HostComponent.objects.filter(cluster=cluster, component=comp, host=host):
             continue
 
@@ -187,7 +184,7 @@ def var_host_not_in_component(cluster, args):
 
 def var_host_in_hc(cluster, args):  # noqa: ARG001
     out = []
-    for hostcomponent in HostComponent.objects.filter(cluster=cluster).order_by("host__fqdn"):
+    for hostcomponent in HostComponent.objects.filter(cluster=cluster):
         out.append(hostcomponent.host.fqdn)
 
     return out
@@ -195,7 +192,7 @@ def var_host_in_hc(cluster, args):  # noqa: ARG001
 
 def var_host_not_in_hc(cluster, args):  # noqa: ARG001
     out = []
-    for host in Host.objects.filter(cluster=cluster).order_by("fqdn"):
+    for host in Host.objects.filter(cluster=cluster):
         if HostComponent.objects.filter(cluster=cluster, host=host):
             continue
 
@@ -271,7 +268,9 @@ def variant_host(**kwargs):
     if "predicate" not in kwargs["args"]:
         err("CONFIG_VARIANT_ERROR", 'no "predicate" key in variant host function arguments')
 
-    return var_host_solver(cluster=cluster, func_map=VARIANT_HOST_FUNC, args=kwargs["args"])
+    return sorted(
+        var_host_solver(cluster=cluster, func_map=VARIANT_HOST_FUNC, args=kwargs["args"]), key=natural_sort_key
+    )
 
 
 def variant_host_in_cluster(**kwargs):
@@ -301,28 +300,28 @@ def variant_host_in_cluster(**kwargs):
                 cluster=cluster,
                 service=service,
                 component=comp,
-            ).order_by("host__fqdn"):
+            ):
                 out.append(hostcomponent.host.fqdn)
 
-            return out
+            return sorted(out, key=natural_sort_key)
         else:  # noqa: RET505
-            for hostcomponent in HostComponent.objects.filter(cluster=cluster, service=service).order_by("host__fqdn"):
+            for hostcomponent in HostComponent.objects.filter(cluster=cluster, service=service):
                 out.append(hostcomponent.host.fqdn)  # noqa: RET505
 
-            return out
+            return sorted(out, key=natural_sort_key)
 
-    for host in Host.objects.filter(cluster=cluster).order_by("fqdn"):
+    for host in Host.objects.filter(cluster=cluster):
         out.append(host.fqdn)
 
-    return out
+    return sorted(out, key=natural_sort_key)
 
 
 def variant_host_not_in_clusters(**kwargs):  # noqa: ARG001
     out = []
-    for host in Host.objects.filter(cluster=None).order_by("fqdn"):
+    for host in Host.objects.filter(cluster=None):
         out.append(host.fqdn)
 
-    return out
+    return sorted(out, key=natural_sort_key)
 
 
 VARIANT_FUNCTIONS = {

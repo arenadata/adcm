@@ -15,10 +15,9 @@ from django_filters.rest_framework import (
     BooleanFilter,
     CharFilter,
     NumberFilter,
-    OrderingFilter,
 )
 
-from api_v2.filters import AdvancedFilterSet
+from api_v2.filters import AdvancedFilterSet, NaturalFQDNHostOrderingFilter
 
 
 class HostFilter(
@@ -34,7 +33,7 @@ class HostFilter(
     cluster_name = CharFilter(label="Filter by cluster name.", field_name="cluster__name", lookup_expr="exact")
     is_in_cluster = BooleanFilter(label="Filter by is host in cluster.", method="filter_is_in_cluster")
     state = CharFilter(field_name="state", label="Filter by state.", lookup_expr="exact")
-    ordering = OrderingFilter(
+    ordering = NaturalFQDNHostOrderingFilter(
         fields={
             "fqdn": "name",
             "id": "id",
@@ -83,32 +82,7 @@ class ClusterHostFilter(
         distinct=True,
     )
     state = CharFilter(field_name="state", label="Filter by state.", lookup_expr="exact")
-    ordering = OrderingFilter(
-        fields={
-            "fqdn": "name",
-            "state": "state",
-            "id": "id",
-            "provider__name": "hostproviderName",
-        },
-        field_labels={
-            "name": "Name",
-            "id": "Id",
-            "state": "State",
-            "hostproviderName": "Hostprovider name",
-        },
-        label="ordering",
-    )
-
-
-class HostGroupHostFilter(
-    AdvancedFilterSet,
-    char_fields=(("name", "fqdn"),),
-    number_fields=("id", ("hostprovider", "provider__id")),
-    with_object_status=True,
-):
-    name = CharFilter(label="Host name", field_name="fqdn", lookup_expr="icontains")
-    hostprovider_name = CharFilter(label="Hostprovider name", field_name="provider__name", lookup_expr="exact")
-    ordering = OrderingFilter(
+    ordering = NaturalFQDNHostOrderingFilter(
         fields={
             "fqdn": "name",
             "state": "state",

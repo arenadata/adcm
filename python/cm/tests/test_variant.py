@@ -13,6 +13,7 @@
 from core.cluster import ClusterService
 from core.config import ConfigService
 from tests.base import BaseTestCase
+from unittest_parametrize import ParametrizedTestCase, param, parametrize
 
 from cm.errors import AdcmEx
 from cm.legacy.api import add_host_provider
@@ -164,8 +165,52 @@ class TestVariantBuiltIn(BaseTestCase):
 
         self.assertEqual(get_variant(cluster, None, limits), ["h11"])
 
+    def test_host_in_cluster_natural_sort(self):
+        """ADCM-8513: ``host_in_cluster`` builtin sorts hosts naturally."""
+        cluster = cook_cluster()
+        service = cook_service(cluster)
+        component = cook_component(cluster, service, "Server")
+        provider = cook_provider(
+            config_service=self.uc.container.get(ConfigService),
+            status_scenarios=self.uc.container.get(StatusScenarios),
+            cluster_service=self.uc.container.get(ClusterService),
+        )
+        hosts = {}
+        for fqdn in ("host-10", "host-2", "host-20", "host-1"):
+            hosts[fqdn] = self.uc.add_host(provider=provider, fqdn=fqdn)
+            self.uc.add_host_to_cluster(cluster, hosts[fqdn])
 
-class TestVariantHost(BaseTestCase):
+        for fqdn in ("host-2", "host-10"):
+            self.add_hc(cluster=cluster, service=service, component=component, host=hosts[fqdn])
+
+        limits = {"source": {"type": "builtin", "name": "host_in_cluster"}}
+
+        self.assertEqual(get_variant(cluster, None, limits), ["host-1", "host-2", "host-10", "host-20"])
+
+        limits["source"]["args"] = {"service": "UBER"}
+        self.assertEqual(get_variant(cluster, None, limits), ["host-2", "host-10"])
+
+        limits["source"]["args"] = {"service": "UBER", "component": "Server"}
+        self.assertEqual(get_variant(cluster, None, limits), ["host-2", "host-10"])
+
+    def test_host_not_in_clusters_natural_sort(self):
+        """ADCM-8513: ``host_not_in_clusters`` builtin sorts hosts naturally."""
+        cluster = cook_cluster()
+        provider = cook_provider(
+            config_service=self.uc.container.get(ConfigService),
+            status_scenarios=self.uc.container.get(StatusScenarios),
+            cluster_service=self.uc.container.get(ClusterService),
+        )
+
+        for fqdn in ("host-10", "host-2", "host-20", "host-1"):
+            self.uc.add_host(provider=provider, fqdn=fqdn)
+
+        limits = {"source": {"type": "builtin", "name": "host_not_in_clusters"}}
+
+        self.assertEqual(get_variant(cluster, None, limits), ["host-1", "host-2", "host-10", "host-20"])
+
+
+class TestVariantHost(ParametrizedTestCase, BaseTestCase):
     add_hc = HostComponent.objects.create
 
     def test_solver(self):
@@ -607,3 +652,75 @@ class TestVariantHost(BaseTestCase):
         self.add_hc(cluster=cluster, service=service, component=component_1, host=host_2)
 
         self.assertEqual(variant_host(obj=cluster, args={"predicate": "not_in_hc", "args": None}), ["h10"])
+
+    def test_host_and_or_natural_sort(self):
+        """ADCM-8513: ``and``/``or`` host predicates sort the result naturally."""
+        cluster = cook_cluster()
+        provider = cook_provider(
+            config_service=self.uc.container.get(ConfigService),
+            status_scenarios=self.uc.container.get(StatusScenarios),
+            cluster_service=self.uc.container.get(ClusterService),
+        )
+
+        for fqdn in ("host-10", "host-2", "host-20", "host-1"):
+            self.uc.add_host_to_cluster(cluster, self.uc.add_host(provider=provider, fqdn=fqdn))
+
+        expected = ["host-1", "host-2", "host-10", "host-20"]
+
+        self.assertEqual(
+            variant_host(obj=cluster, args={"predicate": "and", "args": [{"predicate": "in_cluster", "args": None}]}),
+            expected,
+        )
+        self.assertEqual(
+            variant_host(obj=cluster, args={"predicate": "or", "args": [{"predicate": "in_cluster", "args": None}]}),
+            expected,
+        )
+
+    @parametrize(
+        ("args", "expected"),
+        [
+            param(
+                {"predicate": "in_cluster", "args": None},
+                ["host-1", "host-2", "host-10", "host-20"],
+                id="in_cluster",
+            ),
+            param({"predicate": "in_service", "args": {"service": "UBER"}}, ["host-2", "host-10"], id="in_service"),
+            param(
+                {"predicate": "not_in_service", "args": {"service": "UBER"}},
+                ["host-1", "host-20"],
+                id="not_in_service",
+            ),
+            param(
+                {"predicate": "in_component", "args": {"service": "UBER", "component": "Server"}},
+                ["host-2", "host-10"],
+                id="in_component",
+            ),
+            param(
+                {"predicate": "not_in_component", "args": {"service": "UBER", "component": "Server"}},
+                ["host-1", "host-20"],
+                id="not_in_component",
+            ),
+            param({"predicate": "in_hc", "args": None}, ["host-2", "host-10"], id="in_hc"),
+            param({"predicate": "not_in_hc", "args": None}, ["host-1", "host-20"], id="not_in_hc"),
+        ],
+    )
+    def test_host_predicates_natural_sort(self, args, expected):
+        """ADCM-8513: host predicates sort returned fqdn naturally."""
+        cluster = cook_cluster()
+        service = cook_service(cluster)
+        component = cook_component(cluster, service, "Server")
+        provider = cook_provider(
+            config_service=self.uc.container.get(ConfigService),
+            status_scenarios=self.uc.container.get(StatusScenarios),
+            cluster_service=self.uc.container.get(ClusterService),
+        )
+        hosts = {}
+        for fqdn in ("host-10", "host-2", "host-20", "host-1"):
+            host = self.uc.add_host(provider=provider, fqdn=fqdn)
+            self.uc.add_host_to_cluster(cluster, host)
+            hosts[fqdn] = host
+
+        for fqdn in ("host-2", "host-10"):
+            self.add_hc(cluster=cluster, service=service, component=component, host=hosts[fqdn])
+
+        self.assertEqual(variant_host(obj=cluster, args=args), expected)

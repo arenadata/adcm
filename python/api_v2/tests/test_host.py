@@ -289,7 +289,7 @@ class TestHost(ADCMDjangoAPISuite, BusinessLogicMixin):
             self.assertEqual(response.status_code, HTTP_200_OK)
             self.assertEqual(response.json()["count"], 6)
             self.assertListEqual(
-                ["a_first_host", "test-host", "test_host_2", "test_host_5", "test_host_6", "test_host_7"],
+                ["a_first_host", "test_host_2", "test_host_5", "test_host_6", "test_host_7", "test-host"],
                 [host["name"] for host in response.json()["results"]],
             )
 
@@ -342,6 +342,19 @@ class TestHost(ADCMDjangoAPISuite, BusinessLogicMixin):
                 ["test_host_7", "test_host_2", "a_first_host", "test-host", "test_host_6", "test_host_5"],
                 [host["name"] for host in response.json()["results"]],
             )
+
+    def test_natural_ordering_by_name(self):
+        """ADCM-8513: hosts are sorted by fqdn in natural (numeric) order."""
+        for fqdn in ("host-10", "host-2", "host-20", "host-1"):
+            self.uc.add_host(provider=self.provider, fqdn=fqdn)
+
+        response = (self.client.v2 / "hosts").get()
+
+        self.assertEqual(response.status_code, HTTP_200_OK)
+        self.assertListEqual(
+            ["host-1", "host-2", "host-10", "host-20", "test-host"],
+            [host["name"] for host in response.json()["results"]],
+        )
 
 
 class TestClusterHost(ADCMDjangoAPISuite, BusinessLogicMixin):
@@ -714,7 +727,7 @@ class TestClusterHost(ADCMDjangoAPISuite, BusinessLogicMixin):
             self.assertEqual(response.status_code, HTTP_200_OK)
             self.assertEqual(response.json()["count"], 6)
             self.assertListEqual(
-                ["bound-to-same-host", "test-host", "test_host_2", "test_host_5", "test_host_6", "test_host_7"],
+                ["bound-to-same-host", "test_host_2", "test_host_5", "test_host_6", "test_host_7", "test-host"],
                 [host["name"] for host in response.json()["results"]],
             )
 
@@ -757,6 +770,19 @@ class TestClusterHost(ADCMDjangoAPISuite, BusinessLogicMixin):
                 ["test_host_6", "test-host", "test_host_2", "bound-to-same-host", "test_host_7", "test_host_5"],
                 [host["name"] for host in response.json()["results"]],
             )
+
+    def test_natural_ordering_by_name(self):
+        """ADCM-8513: cluster hosts are sorted by fqdn in natural (numeric) order."""
+        for fqdn in ("host-10", "host-2", "host-20", "host-1"):
+            self.uc.add_host(provider=self.provider, fqdn=fqdn, cluster=self.cluster_1)
+
+        response = self.client.v2[self.cluster_1, "hosts"].get()
+
+        self.assertEqual(response.status_code, HTTP_200_OK)
+        self.assertListEqual(
+            ["bound-to-same-host", "host-1", "host-2", "host-10", "host-20"],
+            [host["name"] for host in response.json()["results"]],
+        )
 
     def test_filtering_success(self):
         self.uc.add_host_to_cluster(cluster=self.cluster_1, host=self.host)
@@ -880,6 +906,16 @@ class TestClusterHost(ADCMDjangoAPISuite, BusinessLogicMixin):
                 candidates,
                 sorted(candidates, key=lambda h: h[1]),
             )
+
+    def test_host_candidates_natural_ordering(self):
+        """ADCM-8513: cluster host candidates are sorted by name in natural (numeric) order."""
+        for fqdn in ("host-10", "host-2", "host-20", "host-1"):
+            self.uc.add_host(provider=self.provider, fqdn=fqdn)
+
+        candidates = self.get_host_candidates(self.cluster_1)
+        natural_names = [name for _, name in candidates if name in {"host-1", "host-2", "host-10", "host-20"}]
+
+        self.assertListEqual(natural_names, ["host-1", "host-2", "host-10", "host-20"])
 
     def test_host_candidates_not_allowed_without_cluster_admin_permissions(self):
         credentials = {"username": "aaaa", "password": secrets.token_hex(8)}
